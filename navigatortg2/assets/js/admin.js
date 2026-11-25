@@ -225,7 +225,12 @@
   function userBadges(user) {
     const badges = [];
     if (user.active_30d) badges.push({ text: 'Активен', className: 'badge ok' });
-    if (user.purchases > 0) badges.push({ text: 'Покупатель', className: 'badge warn' });
+    if (user.purchases > 0) {
+      badges.push({
+        text: Number(user.stars) > 0 ? 'Покупатель' : 'Есть доступ',
+        className: 'badge warn',
+      });
+    }
     if (user.is_premium) badges.push({ text: 'TG Premium', className: 'badge' });
     if (user.kind === 'tg' && !user.name && !user.username) {
       badges.push({ text: 'Профиль не получен', className: 'badge danger' });
@@ -317,6 +322,8 @@
       const node = $(id);
       if (node) node.hidden = false;
     });
+    const manual = $('manualAccess');
+    if (manual) manual.hidden = state.tab === 'web';
     const more = $('more');
     if (more) more.hidden = !state.hasMore;
     if (tg && tg.BackButton) {
@@ -410,6 +417,12 @@
         href: 'tg://user?id=' + encodeURIComponent(user.user_id),
         text: 'Профиль Telegram',
       }));
+      actions.push(el('button', {
+        className: 'action-btn',
+        type: 'button',
+        text: 'Доступ ко всем папкам',
+        onClick: function () { openManualAccess(user.user_id); },
+      }));
       if (!user.name && !user.username) {
         actions.push(el('button', {
           className: 'action-btn',
@@ -470,12 +483,25 @@
       detailMetric(user.stars || 0, 'звёзд'),
     ]));
 
+    const purchases = data.purchases || [];
+    const now = Math.floor(Date.now() / 1000);
+    const globalAccess = purchases.find(function (purchase) {
+      return purchase.product_type === 'all_folders' &&
+        purchase.status === 'active' &&
+        Number(purchase.expires_at) > now;
+    });
+    if (globalAccess) {
+      detail.appendChild(el('div', {
+        className: 'manual-status ok',
+        text: 'Все платные папки: доступ до ' + fmtDateTime(globalAccess.expires_at),
+      }));
+    }
+
     detail.appendChild(detailActions(user));
 
     const views = data.views || [];
     detail.appendChild(section('Просмотры маршрутов', views.length, views.map(viewRow)));
 
-    const purchases = data.purchases || [];
     detail.appendChild(section('Покупки', purchases.length, purchases.map(purchaseRow)));
 
     const info = [];
@@ -493,7 +519,7 @@
       const data = await api(action, { id: id });
       state.detail = data;
       renderDetail(data);
-      ['stats', 'toolbar', 'list', 'more'].forEach(function (key) {
+      ['stats', 'toolbar', 'list', 'more', 'manualAccess'].forEach(function (key) {
         const node = $(key);
         if (node) node.hidden = true;
       });
@@ -524,6 +550,116 @@
     }
   }
 
+  function setManualStatus(text, kind) {
+    const box = $('manualStatus');
+    if (!box) return;
+    box.textContent = text || '';
+    box.className = 'manual-status' + (kind ? ' ' + kind : '');
+  }
+
+  function manualUserId() {
+    const input = $('manualId');
+    return String(input && input.value ? input.value : '').trim();
+  }
+
+  function manualDays() {
+    const input = $('manualDays');
+    const value = Number(input && input.value ? input.value : 0);
+    return Number.isFinite(value) ? Math.floor(value) : 0;
+  }
+
+  function fillManualForm(userId) {
+    const idInput = $('manualId');
+    if (idInput) idInput.value = userId || '';
+    const daysInput = $('manualDays');
+    if (daysInput && !daysInput.value) daysInput.value = '30';
+  }
+
+  async function checkManualAccess() {
+    const id = manualUserId();
+    if (!/^\d+$/.test(id)) {
+      setManualStatus('Введите числовой Telegram ID.', 'err');
+      return;
+    }
+    setManualStatus('Проверяем…');
+    try {
+      const data = await api('admin_grant_status', { id: id });
+      const access = data.access || {};
+      if (access.active) {
+        setManualStatus('Доступ активен до ' + fmtDateTime(access.expires_at) + '.', 'ok');
+      } else {
+        setManualStatus('Активного доступа нет.', '');
+      }
+    } catch (error) {
+      setManualStatus(errorText(error), 'err');
+    }
+  }
+
+  async function grantManualAccess() {
+    const id = manualUserId();
+    const days = manualDays();
+    if (!/^\d+$/.test(id)) {
+      setManualStatus('Введите числовой Telegram ID.', 'err');
+      return;
+    }
+    if (!Number.isFinite(days) || days < 1 || days > 3650) {
+      setManualStatus('Срок должен быть от 1 до 3650 дней.', 'err');
+      return;
+    }
+    setManualStatus('Выдаём…');
+    try {
+      const data = await api('admin_grant_all', { id: id, days: days });
+      const access = data.access || {};
+      setManualStatus('Доступ выдан до ' + fmtDateTime(access.expires_at) + '.', 'ok');
+      showToast('Доступ выдан', 'ok');
+      await loadStats();
+      await loadList(true);
+      if (state.detail && state.detail.user && String(state.detail.user.user_id) === id) {
+        const fresh = await api('admin_user', { id: id });
+        state.detail = fresh;
+        renderDetail(fresh);
+      }
+    } catch (error) {
+      setManualStatus(errorText(error), 'err');
+    }
+  }
+
+  async function revokeManualAccess() {
+    const id = manualUserId();
+    if (!/^\d+$/.test(id)) {
+      setManualStatus('Введите числовой Telegram ID.', 'err');
+      return;
+    }
+    if (!window.confirm('Снять доступ ко всем платным папкам у ' + id + '?')) return;
+    setManualStatus('Снимаем…');
+    try {
+      const data = await api('admin_revoke_all', { id: id });
+      setManualStatus(data.revoked ? 'Доступ снят.' : 'Активного доступа не было.',
+        data.revoked ? 'ok' : '');
+      showToast(data.revoked ? 'Доступ снят' : 'Доступа не было', data.revoked ? 'ok' : '');
+      await loadStats();
+      await loadList(true);
+      if (state.detail && state.detail.user && String(state.detail.user.user_id) === id) {
+        const fresh = await api('admin_user', { id: id });
+        state.detail = fresh;
+        renderDetail(fresh);
+      }
+    } catch (error) {
+      setManualStatus(errorText(error), 'err');
+    }
+  }
+
+  function openManualAccess(userId) {
+    setTab('tg');
+    fillManualForm(userId);
+    checkManualAccess();
+    const box = $('manualAccess');
+    if (box) {
+      try { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      catch (e) { box.scrollIntoView(); }
+    }
+  }
+
   function setTab(tab) {
     state.tab = tab;
     state.q = '';
@@ -543,6 +679,8 @@
     });
     const filters = $('filters');
     if (filters) filters.hidden = tab === 'web';
+    const manual = $('manualAccess');
+    if (manual) manual.hidden = tab === 'web';
     closeDetail();
     loadList(true);
   }
@@ -580,6 +718,22 @@
     if (moreBtn) {
       moreBtn.addEventListener('click', function () {
         loadList(false);
+      });
+    }
+
+    const manualCheck = $('manualCheck');
+    if (manualCheck) manualCheck.addEventListener('click', checkManualAccess);
+    const manualGrant = $('manualGrant');
+    if (manualGrant) manualGrant.addEventListener('click', grantManualAccess);
+    const manualRevoke = $('manualRevoke');
+    if (manualRevoke) manualRevoke.addEventListener('click', revokeManualAccess);
+    const manualId = $('manualId');
+    if (manualId) {
+      manualId.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          checkManualAccess();
+        }
       });
     }
 

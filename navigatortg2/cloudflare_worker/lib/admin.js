@@ -9,6 +9,11 @@ import { json } from './http.js';
 import { tgApi } from './telegram.js';
 import { loadFolderIndex, folderPathIn } from './db.js';
 import { updateTgProfile } from './users.js';
+import {
+  grantAllFolders,
+  revokeAllFolders,
+  getAllFoldersAccess,
+} from './manual_access.js';
 
 export const ADMIN_ACTIONS = new Set([
   'admin_check',
@@ -18,6 +23,9 @@ export const ADMIN_ACTIONS = new Set([
   'admin_web_user',
   'admin_stats',
   'admin_backfill',
+  'admin_grant_all',
+  'admin_revoke_all',
+  'admin_grant_status',
 ]);
 
 const NO_STORE = { 'Cache-Control': 'no-store, must-revalidate' };
@@ -466,6 +474,42 @@ async function adminBackfill(env, bodyData, url) {
   }, 200, NO_STORE);
 }
 
+async function adminGrantStatus(env, bodyData, url) {
+  const userId = textParam(bodyData, url, 'id').trim();
+  if (!/^\d+$/.test(userId)) {
+    return json({ error: 'bad_user_id' }, 400, NO_STORE);
+  }
+  const access = await getAllFoldersAccess(env, userId);
+  return json({ ok: true, access }, 200, NO_STORE);
+}
+
+async function adminGrantAll(env, bodyData, url) {
+  const userId = textParam(bodyData, url, 'id').trim();
+  if (!/^\d+$/.test(userId)) {
+    return json({ error: 'bad_user_id' }, 400, NO_STORE);
+  }
+
+  const rawDays = textParam(bodyData, url, 'days').trim();
+  const days = rawDays === '' ? 30 : Math.floor(Number(rawDays));
+  if (!Number.isFinite(days) || days < 1 || days > 3650) {
+    return json({ error: 'bad_days' }, 400, NO_STORE);
+  }
+
+  const result = await grantAllFolders(env, userId, days);
+  if (!result.ok) return json({ error: result.error }, 400, NO_STORE);
+  return json({ ok: true, access: result.access }, 200, NO_STORE);
+}
+
+async function adminRevokeAll(env, bodyData, url) {
+  const userId = textParam(bodyData, url, 'id').trim();
+  if (!/^\d+$/.test(userId)) {
+    return json({ error: 'bad_user_id' }, 400, NO_STORE);
+  }
+  const result = await revokeAllFolders(env, userId);
+  if (!result.ok) return json({ error: result.error }, 400, NO_STORE);
+  return json({ ok: true, revoked: result.revoked }, 200, NO_STORE);
+}
+
 export async function handleAdminAction(action, ctx) {
   const { env, bodyData, url } = ctx;
   if (action === 'admin_check') {
@@ -477,5 +521,8 @@ export async function handleAdminAction(action, ctx) {
   if (action === 'admin_web_user') return adminWebUser(env, bodyData, url);
   if (action === 'admin_stats') return adminStats(env);
   if (action === 'admin_backfill') return adminBackfill(env, bodyData, url);
+  if (action === 'admin_grant_status') return adminGrantStatus(env, bodyData, url);
+  if (action === 'admin_grant_all') return adminGrantAll(env, bodyData, url);
+  if (action === 'admin_revoke_all') return adminRevokeAll(env, bodyData, url);
   return json({ error: 'unknown_action' }, 400, NO_STORE);
 }

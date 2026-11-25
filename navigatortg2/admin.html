@@ -30,6 +30,22 @@
         </div>
     </header>
 
+    <section id="manualAccess" class="manual-access" aria-label="Доступ ко всем платным папкам">
+        <div class="manual-title">Доступ ко всем платным папкам</div>
+        <div class="manual-grid">
+            <input id="manualId" class="manual-input" type="text" inputmode="numeric"
+                   placeholder="Telegram ID" autocomplete="off">
+            <input id="manualDays" class="manual-input" type="number" inputmode="numeric"
+                   min="1" max="3650" value="30" placeholder="Дней">
+        </div>
+        <div class="manual-actions">
+            <button id="manualCheck" class="more-btn" type="button">Проверить</button>
+            <button id="manualGrant" class="action-btn primary" type="button">Выдать</button>
+            <button id="manualRevoke" class="action-btn" type="button">Снять</button>
+        </div>
+        <div id="manualStatus" class="manual-status">Введите Telegram ID и срок.</div>
+    </section>
+
     <section id="stats" class="stats" aria-label="Сводка"></section>
 
     <section id="toolbar" class="toolbar">

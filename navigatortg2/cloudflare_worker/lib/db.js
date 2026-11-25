@@ -1,5 +1,7 @@
 // Чтение данных из D1: маршруты, папки, замки платных папок, доступы покупателей.
 
+import { ALL_FOLDERS, paidFolderIds } from './manual_access.js';
+
 // Ключ маршрута — только `m`. Колонка id всегда 'shared' (оставлена для совместимости).
 export const SHARED_ID = 'shared';
 
@@ -139,24 +141,44 @@ export async function hasAccess(env, uid, folderId) {
   const now = Math.floor(Date.now() / 1000);
   const rows = (await env.DB.prepare(
     `SELECT 1 FROM purchases
-     WHERE user_id = ? AND product_type = 'folder_access' AND product_id = ?
-       AND status = 'active' AND expires_at > ?
+     WHERE user_id = ? AND status = 'active' AND expires_at > ?
+       AND ((product_type = 'folder_access' AND product_id = ?)
+            OR product_type = ?)
      LIMIT 1`)
-    .bind(uid, String(folderId), now)
+    .bind(uid, now, String(folderId), ALL_FOLDERS)
     .all()).results || [];
   return rows.length > 0;
 }
 
 // Карта id папки -> unix-ts окончания доступа (для отображения).
+// Ручной доступ all_folders раскрывается во все текущие платные папки.
 export async function accessExpires(env, uid) {
   const now = Math.floor(Date.now() / 1000);
   const rows = (await env.DB.prepare(
-    `SELECT product_id AS pid, expires_at FROM purchases
-     WHERE user_id = ? AND product_type = 'folder_access'
-       AND status = 'active' AND expires_at > ?`)
+    `SELECT product_id AS pid, product_type, MAX(expires_at) AS expires_at
+       FROM purchases
+      WHERE user_id = ? AND status = 'active' AND expires_at > ?
+      GROUP BY product_id, product_type`)
     .bind(uid, now)
     .all()).results || [];
+
   const out = {};
-  for (const r of rows) out[r.pid] = r.expires_at;
+  let globalExpiry = 0;
+  for (const r of rows) {
+    const expires = Number(r.expires_at) || 0;
+    if (r.product_type === ALL_FOLDERS) {
+      globalExpiry = Math.max(globalExpiry, expires);
+    } else if (r.product_type === 'folder_access') {
+      const key = String(r.pid);
+      out[key] = Math.max(out[key] || 0, expires);
+    }
+  }
+
+  if (globalExpiry) {
+    const ids = await paidFolderIds(env);
+    for (const id of ids) {
+      out[id] = Math.max(out[id] || 0, globalExpiry);
+    }
+  }
   return out;
 }

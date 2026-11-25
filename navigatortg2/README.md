@@ -103,7 +103,15 @@ npx wrangler deploy --config=wrangler-api.toml
   (`route_views.user_id = 'web:<id>'`) и покупки (`purchases.account_id`).
 - API-экшены (только для `ADMIN_IDS`): `admin_check`, `admin_users`,
   `admin_user`, `admin_web_users`, `admin_web_user`, `admin_stats`,
-  `admin_backfill`. Ответы отдаются с `Cache-Control: no-store`.
+  `admin_backfill`, `admin_grant_all`, `admin_revoke_all`,
+  `admin_grant_status`. Ответы отдаются с `Cache-Control: no-store`.
+- Ручной доступ ко всем платным папкам: в админке вводится Telegram ID и срок.
+  Создаётся одна строка `purchases` с `product_type='all_folders'`,
+  `product_id='*'`, `provider='admin'`, `stars=0`; повторная выдача заменяет
+  срок. Новые платные папки попадают в доступ автоматически. Снять доступ —
+  удалить строку. Функция не меняет схему БД: для полного удаления достаточно
+  откатить код и выполнить
+  `DELETE FROM purchases WHERE product_type = 'all_folders';`.
 - Миграция: `cloudflare_worker/migrations/2026-11-25-tg-users.sql`.
 
 ## Редактор
