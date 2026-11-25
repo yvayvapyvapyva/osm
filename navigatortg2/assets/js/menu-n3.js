@@ -276,12 +276,12 @@ const MenuModule = {
         try {
             const bundle = await this._fetchOwnerBundle('owner', rootId);
             this._applyOwnerBundle(rootId, bundle);
-            // Обновляем счётчики корневой папки на «Главной»: после покупки
-            // часть премиум-маршрутов перестаёт быть премиальной.
+            // Обновляем счётчики корневой папки на «Главной»: premium_count
+            // считает платные маршруты и после покупки не обнуляется.
             const ownerEntry = this._owners.find(entry => String(entry.folder_id) === rootId);
             if (ownerEntry) {
                 ownerEntry.count = (bundle.routes || []).length;
-                ownerEntry.premium_count = (bundle.routes || []).filter(route => route.locked).length;
+                ownerEntry.premium_count = (bundle.routes || []).filter(route => route.premium).length;
             }
             this._folderPath = savedPath;
             this._buildCatalog();
@@ -632,7 +632,7 @@ const MenuModule = {
                     <span class="routes-folder-count" aria-label="${countAria}">
                         ${folder.count}
                     </span>
-                    ${premiumCount > 0 ? `<span class="routes-folder-premium-badge">★ ${premiumCount}</span>` : ''}
+                    ${premiumCount > 0 ? `<span class="routes-folder-premium-badge" title="${premiumCount} платных маршрутов">★ ${premiumCount}</span>` : ''}
                     <span class="routes-folder-chevron" aria-hidden="true">›</span>
                 `;
                 folderList.appendChild(button);

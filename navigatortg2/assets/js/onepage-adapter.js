@@ -231,8 +231,10 @@
                 const lockedByShop = shop && folderId ? shop.isLocked(folderId) : false;
                 const full = geometry && geometry.routes ? geometry.routes.get(m) : null;
                 const serverLocked = full ? !!full.locked : false;
-                const premium = !!(lockedByShop || serverLocked);
-                const locked = mine ? false : premium;
+                // premium — признак платной папки, locked — отсутствие доступа.
+                // Поэтому бейдж «★ Премиум» остаётся и после покупки.
+                const premium = isPremiumRoute(catalog, route);
+                const locked = mine ? false : !!(lockedByShop || serverLocked);
                 const item = {
                     m,
                     title: route.name || route.m,
@@ -270,23 +272,19 @@
     }
 
     // Премиум-маршрут — тот, что лежит в платной папке (или в её подпапке),
-    // доступ к которой ещё не куплен. Считаем по locks каталога и доступам
-    // OnepageShop, чтобы счётчик совпадал с бейджами внутри папок.
+    // независимо от того, куплен доступ или нет. Нужен для бейджа «★ Премиум»
+    // и счётчика платных маршрутов в папке.
     function isPremiumRoute(catalog, route) {
         const byId = new Map((catalog.folders || []).map((folder) => [String(folder.id), folder]));
         const locks = new Set((catalog.locks || []).map((lock) => String(lock.id)));
-        const shop = global.OnepageShop;
-        const state = shop && shop.state;
-        const access = state && state.loaded ? state.access : null;
-        const unlimited = !!(state && state.unlimited);
         let current = route.folder_id == null ? '' : String(route.folder_id);
         const seen = new Set();
         while (current && byId.has(current) && !seen.has(current)) {
-            if (locks.has(current) && !(unlimited || (access && access.has(current)))) {
+            const folder = byId.get(current);
+            if (locks.has(current) || (folder && Number(folder.price) > 0)) {
                 return true;
             }
             seen.add(current);
-            const folder = byId.get(current);
             current = folder.parent_id == null ? '' : String(folder.parent_id);
         }
         return false;
