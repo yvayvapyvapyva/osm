@@ -601,6 +601,13 @@ const MenuModule = {
                 button.type = 'button';
                 const folderPrice = Number(folder.price) || 0;
                 const folderPurchased = !!folder.purchased;
+                const accessUntil = Number(folder.expires_at) || 0;
+                const accessTitle = accessUntil
+                    ? 'Доступ до ' + this._formatAccessDate(accessUntil)
+                    : 'Доступ куплен';
+                const accessLabel = folderPurchased
+                    ? '✓ Куплено' + (accessUntil ? ' · ' + this._formatAccessRemaining(accessUntil) : '')
+                    : '';
                 button.className = 'routes-folder-row' +
                     (folderPurchased ? ' is-purchased-folder' : (folderPrice > 0 ? ' is-paid-folder' : ''));
                 button.dataset.folderId = folder.folder_id;
@@ -618,7 +625,7 @@ const MenuModule = {
                         ${(folder.owner_name || Number(folder.price) > 0) ? `<span class="routes-folder-badges">
                             ${folder.owner_name ? `<span class="routes-owner-badge" data-owner-root="${this._escape(folder.folder_id)}" role="button" tabindex="0">${this._escape(folder.owner_name)}</span>` : ''}
                             ${folderPurchased
-                                ? `<span class="routes-folder-purchased" title="Доступ куплен">✓ Куплено</span>`
+                                ? `<span class="routes-folder-purchased" title="${this._escape(accessTitle)}">${this._escape(accessLabel)}</span>`
                                 : (folderPrice > 0 ? `<span class="routes-folder-paid" title="Платная папка">★ Премиум ${folderPrice}</span>` : '')}
                         </span>` : ''}
                     </span>
@@ -700,6 +707,27 @@ const MenuModule = {
             if (isCurrent) item.setAttribute('aria-current', 'location');
             el.appendChild(item);
         });
+    },
+
+    _formatAccessDate(ts) {
+        const value = Number(ts) || 0;
+        if (!value) return '';
+        try {
+            return new Date(value * 1000).toLocaleDateString('ru-RU', {
+                day: '2-digit', month: '2-digit', year: 'numeric'
+            });
+        } catch (e) {
+            return '';
+        }
+    },
+
+    _formatAccessRemaining(ts) {
+        const value = Number(ts) || 0;
+        if (!value) return '';
+        const diff = value - Math.floor(Date.now() / 1000);
+        if (diff <= 0) return 'истёк';
+        if (diff < 86400) return 'меньше суток';
+        return 'ещё ' + Math.ceil(diff / 86400) + ' дн.';
     },
 
     _pluralize(count, one, few, many) {

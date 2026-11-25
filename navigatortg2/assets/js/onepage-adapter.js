@@ -200,13 +200,18 @@
                 const shopClient = global.OnepageShop;
                 const purchased = price > 0 && !!shopClient &&
                     typeof shopClient.hasAccess === 'function' && shopClient.hasAccess(folderId);
+                const expiresAt = price > 0 && shopClient &&
+                    typeof shopClient.expiresAt === 'function'
+                    ? shopClient.expiresAt(folderId)
+                    : 0;
                 return {
                     folder_id: folderId,
                     parent_id: ids && folderId === rootId ? '' : parentId,
                     name: folder.name || 'Папка',
                     sort_order: Number(folder.sort_order) || 0,
                     price,
-                    purchased
+                    purchased,
+                    expires_at: expiresAt
                 };
             });
 

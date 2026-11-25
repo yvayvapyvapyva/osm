@@ -11,6 +11,7 @@
     const state = {
         locks: {},          // folderId -> price
         access: new Set(),  // lock folder ids
+        expires: {},        // lock folder id -> unix-ts окончания доступа
         unlimited: false,
         loaded: false
     };
@@ -68,7 +69,12 @@
     function load() {
         if (readyPromise) return readyPromise;
         readyPromise = waitForTelegram()
-            .then(() => worker('locks'))
+            .then(() => {
+                state.access = new Set();
+                state.expires = {};
+                state.unlimited = false;
+                return worker('locks');
+            })
             .then((data) => {
                 state.locks = {};
                 (data.locks || []).forEach((lock) => {
@@ -81,6 +87,7 @@
             .then((access) => {
                 if (access) {
                     state.access = new Set((access.ids || []).map(String));
+                    state.expires = access.expires || {};
                     state.unlimited = !!access.unlimited;
                 }
                 state.loaded = true;
@@ -121,6 +128,38 @@
 
     function isLocked(folderId) {
         return lockedAncestor(folderId) !== null;
+    }
+
+    // Ближайшая платная папка (в том числе сама папка), без учёта наличия доступа.
+    function paidAncestor(folderId) {
+        let current = folderId == null ? '' : String(folderId);
+        const parents = folderParents();
+        const seen = new Set();
+        while (current && !seen.has(current)) {
+            if (Object.prototype.hasOwnProperty.call(state.locks, current)) return current;
+            seen.add(current);
+            current = parents[current] || '';
+        }
+        return null;
+    }
+
+    // unix-ts окончания доступа к папке (0 — срока нет).
+    function expiresAt(folderId) {
+        const lockId = paidAncestor(folderId);
+        if (!lockId) return 0;
+        return Number(state.expires[lockId]) || 0;
+    }
+
+    function formatAccessDate(ts) {
+        const value = Number(ts) || 0;
+        if (!value) return '';
+        try {
+            return new Date(value * 1000).toLocaleDateString('ru-RU', {
+                day: '2-digit', month: '2-digit', year: 'numeric'
+            });
+        } catch (e) {
+            return '';
+        }
     }
 
     function escapeHtml(value) {
@@ -182,7 +221,8 @@
         load().then(() => {
             const lockId = lockedAncestor(folderId);
             if (!lockId) {
-                toast('Доступ уже открыт', 'success');
+                const until = expiresAt(folderId);
+                toast(until ? 'Доступ уже открыт до ' + formatAccessDate(until) : 'Доступ уже открыт', 'success');
                 refreshMenu();
                 return;
             }
@@ -240,9 +280,10 @@
             .then((invoice) => {
                 if (invoice.owned) {
                     return load().then(() => {
+                        const until = expiresAt(lockId);
                         hidePaywall();
                         refreshMenu();
-                        toast('Доступ уже куплен', 'success');
+                        toast(until ? 'Доступ уже куплен до ' + formatAccessDate(until) : 'Доступ уже куплен', 'success');
                     });
                 }
                 if (!invoice.invoiceLink) throw new Error('Нет ссылки на оплату');
@@ -280,11 +321,13 @@
             worker('shop_claim', credentials())
                 .then((result) => {
                     state.access = new Set((result.ids || []).map(String));
+                    state.expires = result.expires || {};
                     state.unlimited = !!result.unlimited;
                     if (hasAccess(lockId)) {
+                        const until = expiresAt(lockId);
                         hidePaywall();
                         refreshMenu();
-                        toast('Доступ открыт! 🎉', 'success');
+                        toast(until ? 'Доступ открыт до ' + formatAccessDate(until) + ' 🎉' : 'Доступ открыт! 🎉', 'success');
                         return;
                     }
                     index += 1;
@@ -342,6 +385,7 @@
         lockedAncestor: lockedAncestor,
         price: price,
         hasAccess: hasAccess,
+        expiresAt: expiresAt,
         state: state
     };
 })(window);
