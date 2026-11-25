@@ -2,6 +2,7 @@
 
 import { json } from './http.js';
 import { tgApi } from './telegram.js';
+import { touchTgUser } from './users.js';
 import {
   isAdmin,
   recordPurchase,
@@ -16,6 +17,7 @@ import {
 // Кнопка запуска Mini App в ответ на /start.
 // Основной Mini App бота — nav, он указывает на новую версию (avtoinstruktor-v2).
 const MINIAPP_URL = 'https://t.me/A152Bot/nav';
+const ADMIN_URL = 'https://avtoinstruktor-v2.pages.dev/admin';
 
 export async function handleTelegramWebhook(request, env, ctx) {
   if (env.TG_SECRET) {
@@ -35,6 +37,7 @@ export async function handleTelegramWebhook(request, env, ctx) {
   // 1. Подтверждение предварительной оплаты (обязательно ответить за 10 сек)
   if (update.pre_checkout_query) {
     const q = update.pre_checkout_query;
+    if (q.from && q.from.id) await touchTgUser(env, q.from, 0, 'webhook');
     await tgApi(env, "answerPreCheckoutQuery", {
       pre_checkout_query_id: q.id,
       ok: true,
@@ -43,6 +46,11 @@ export async function handleTelegramWebhook(request, env, ctx) {
   }
 
   const message = update.message || update.edited_message || {};
+
+  // Профиль любого, кто написал боту: нужен для админки.
+  if (message.from && message.from.id) {
+    await touchTgUser(env, message.from, message.date, 'webhook');
+  }
 
   // 2. Успешная оплата — записываем в D1 purchases и уведомляем канал
   if (message.successful_payment) {
@@ -93,6 +101,20 @@ export async function handleTelegramWebhook(request, env, ctx) {
     return json({ ok: true });
   }
 
+  // /admin — панель пользователей, просмотров и покупок (только админам).
+  if (cmd === '/admin') {
+    if (!isAdmin(chatId, env)) return json({ ok: true });
+    const adminUrl = String(env.ADMIN_URL || ADMIN_URL);
+    await tgApi(env, "sendMessage", {
+      chat_id: chatId,
+      text: "Админка: пользователи, просмотры маршрутов и покупки.",
+      reply_markup: {
+        inline_keyboard: [[{ text: "Открыть админку", web_app: { url: adminUrl } }]],
+      },
+    });
+    return json({ ok: true });
+  }
+
   // /start — приветствие с кнопкой запуска Mini App. Отвечаем ЛЮБОМУ пользователю.
   if (cmd === "/start") {
     await tgApi(env, "sendMessage", {
@@ -115,6 +137,7 @@ export async function handleTelegramWebhook(request, env, ctx) {
           "Админ-команды:",
           "/balance — баланс звёзд",
           "/stats — статистика оплат",
+          "/admin — пользователи и просмотры",
           "/refund <charge_id> — возврат",
           "/refund <user_id> <charge_id> — возврат",
         ].join("\n"),

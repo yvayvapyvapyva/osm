@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Админка</title>
+    <link rel="icon" href="ico.png" type="image/png">
+    <link rel="stylesheet" href="assets/css/admin.css">
+</head>
+<body>
+
+<div id="gate" class="gate">
+    <div class="gate-card">
+        <div class="gate-icon">🔒</div>
+        <h1>Админка</h1>
+        <p id="gateText">Проверяем доступ…</p>
+    </div>
+</div>
+
+<main id="app" class="app" hidden>
+    <header class="topbar">
+        <div class="topbar-row">
+            <div class="topbar-title">Админка</div>
+            <div id="who" class="topbar-who"></div>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Раздел админки">
+            <button type="button" class="tab is-active" data-tab="tg" role="tab">Telegram</button>
+            <button type="button" class="tab" data-tab="web" role="tab">Веб</button>
+        </div>
+    </header>
+
+    <section id="stats" class="stats" aria-label="Сводка"></section>
+
+    <section id="toolbar" class="toolbar">
+        <input id="search" class="search" type="search" inputmode="search"
+               placeholder="Имя, @username, ID или email" autocomplete="off">
+        <div id="filters" class="filters" role="group" aria-label="Фильтр пользователей">
+            <button type="button" class="chip is-active" data-filter="">Все</button>
+            <button type="button" class="chip" data-filter="buyers">Покупатели</button>
+            <button type="button" class="chip" data-filter="active">Активные 30 дней</button>
+        </div>
+    </section>
+
+    <section id="list" class="list" aria-live="polite"></section>
+    <div id="more" class="more" hidden>
+        <button id="moreBtn" type="button" class="more-btn">Показать ещё</button>
+    </div>
+
+    <section id="detail" class="detail" hidden></section>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+
+<script>
+    // Telegram SDK грузим асинхронно с таймаутом: если telegram.org недоступен,
+    // страница не должна зависать. Без initData админка покажет заглушку.
+    window.__tgReady = new Promise(function (resolve) {
+        var s = document.createElement('script');
+        s.src = 'https://telegram.org/js/telegram-web-app.js';
+        s.async = true;
+        s.onload = function () {
+            try {
+                if (window.Telegram && Telegram.WebApp) {
+                    Telegram.WebApp.ready();
+                    Telegram.WebApp.expand();
+                }
+            } catch (e) {}
+            resolve(true);
+        };
+        s.onerror = function () { resolve(false); };
+        document.head.appendChild(s);
+        setTimeout(function () { resolve(false); }, 5000);
+    });
+</script>
+<script src="assets/js/admin.js"></script>
+</body>
+</html>

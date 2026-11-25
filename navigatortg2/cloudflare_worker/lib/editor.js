@@ -42,7 +42,7 @@ export function editorPasswordAllowed(password, env) {
 export async function requireUser(request, bodyData, env) {
   const url = new URL(request.url);
   const initData = bodyData.tg_init_data || url.searchParams.get('tg_init_data') || '';
-  const { uid, err } = await verifyTgInitData(initData, env.TELEGRAM_TOKEN, 24 * 3600);
-  if (uid) return { ok: true, uid, via: 'tg' };
+  const { uid, user, authDate, err } = await verifyTgInitData(initData, env.TELEGRAM_TOKEN, 24 * 3600);
+  if (uid) return { ok: true, uid, user, authDate, via: 'tg' };
   return { ok: false, err: err || 'forbidden' };
 }

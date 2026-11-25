@@ -15,6 +15,7 @@ SITE_FILES=(
   index.html
   navigator.html
   editor.html
+  admin.html
   instr.html
   instr_editor.html
   ico.png
@@ -65,6 +66,8 @@ cat > "$STAGE/_headers" <<'HEADERS'
 /navigator.html
 /editor
 /editor.html
+/admin
+/admin.html
 /instr
 /instr.html
 /instr_editor

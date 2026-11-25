@@ -32,7 +32,12 @@ export async function verifyTgInitData(initData, botToken, maxAgeSec = 0) {
     }
     const user = JSON.parse(params.get('user') || 'null');
     if (!user || !user.id) return { uid: null, err: 'no user' };
-    return { uid: String(user.id), err: null };
+    return {
+      uid: String(user.id),
+      user,
+      authDate: Number(params.get('auth_date') || 0),
+      err: null,
+    };
   } catch (e) {
     return { uid: null, err: String(e) };
   }

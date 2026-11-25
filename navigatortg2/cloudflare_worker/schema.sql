@@ -88,3 +88,22 @@ CREATE TABLE IF NOT EXISTS route_views (
   PRIMARY KEY (user_id, m)
 );
 CREATE INDEX IF NOT EXISTS idx_route_views_user ON route_views (user_id);
+
+-- Профили Telegram-пользователей для админки: имя, @username, активность.
+-- Заполняется из подписанного initData Mini App и вебхука бота.
+CREATE TABLE IF NOT EXISTS tg_users (
+  user_id            TEXT PRIMARY KEY,
+  username           TEXT DEFAULT '',
+  first_name         TEXT DEFAULT '',
+  last_name          TEXT DEFAULT '',
+  language_code      TEXT DEFAULT '',
+  is_premium         INTEGER DEFAULT 0,
+  first_seen_at      INTEGER NOT NULL DEFAULT 0,
+  last_seen_at       INTEGER NOT NULL DEFAULT 0,
+  profile_updated_at INTEGER DEFAULT 0,
+  profile_source     TEXT DEFAULT 'initdata'
+);
+CREATE INDEX IF NOT EXISTS idx_tg_users_username ON tg_users (username);
+CREATE INDEX IF NOT EXISTS idx_tg_users_last_seen ON tg_users (last_seen_at);
+CREATE INDEX IF NOT EXISTS idx_route_views_m ON route_views (m);
+CREATE INDEX IF NOT EXISTS idx_purchases_ts ON purchases (ts);

@@ -32,9 +32,10 @@ npx wrangler deploy --config=wrangler-api.toml
 ```
 
 Схема `nav-db` содержит миграции `migrations/`: `owner_tg_id` в `roads` и
-`folders`, `owner_roots`, `owner_signs`, `route_views`, снимок владельца
-папки в `purchases`. Отдельная база `nav-db-v2` осталась от тестового этапа
-и рабочими воркерами не используется.
+`folders`, `owner_roots`, `owner_signs`, `route_views`, `tg_users` (профили
+пользователей для админки), снимок владельца папки в `purchases`. Отдельная
+база `nav-db-v2` осталась от тестового этапа и рабочими воркерами не
+используется.
 
 Покупки в `purchases` хранят снимок на момент оплаты: `owner_tg_id`,
 `owner_username`, `folder_name`, `folder_path`, `price_stars`,
@@ -80,6 +81,30 @@ npx wrangler deploy --config=wrangler-api.toml
   бейдж «Просмотрен» приходит вместе с пакетом владельца.
 - Миграция: `cloudflare_worker/migrations/2026-11-19-route-ownership.sql`
   добавляет колонки и закрепляет существующие данные за `7292595756`.
+
+## Админка
+
+Админка — отдельная страница `admin.html` (открывается как
+`https://avtoinstruktor-v2.pages.dev/admin`, добавлена в белый список
+`deploy-v2.sh`). Открывается только внутри Telegram: команда `/admin` у бота
+присылает кнопку `web_app`, страница проверяет подпись `initData` и Telegram ID
+из `ADMIN_IDS`. Пароль редактора не нужен.
+
+- `tg_users` — профили Telegram-пользователей: `username`, `first_name`,
+  `last_name`, `language_code`, `is_premium`, `first_seen_at`, `last_seen_at`.
+  Заполняется из подписанного `initData` (просмотры, покупки, редактор) и из
+  вебхука бота (`/start`, оплата). Для старых просмотров и покупок миграция
+  создаёт строки-заглушки; имя можно добрать через `getChat` кнопкой
+  «Загрузить профиль».
+- Вкладка «Telegram»: список пользователей, поиск по имени/`@username`/ID,
+  фильтры «Покупатели» и «Активные 30 дней». В карточке — просмотры по
+  маршрутам (`route_views`) и покупки (`purchases`) со статусом и сроком.
+- Вкладка «Веб»: аккаунты `web_accounts` по email, их просмотры
+  (`route_views.user_id = 'web:<id>'`) и покупки (`purchases.account_id`).
+- API-экшены (только для `ADMIN_IDS`): `admin_check`, `admin_users`,
+  `admin_user`, `admin_web_users`, `admin_web_user`, `admin_stats`,
+  `admin_backfill`. Ответы отдаются с `Cache-Control: no-store`.
+- Миграция: `cloudflare_worker/migrations/2026-11-25-tg-users.sql`.
 
 ## Редактор
 

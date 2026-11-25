@@ -11,7 +11,7 @@ import process from 'node:process';
 import { minify as minifyHtml } from 'html-minifier-terser';
 import { transform as transformAsset } from 'esbuild';
 
-const HTML_FILES = ['index.html', 'navigator.html', 'editor.html', 'instr.html', 'instr_editor.html'];
+const HTML_FILES = ['index.html', 'navigator.html', 'editor.html', 'admin.html', 'instr.html', 'instr_editor.html'];
 
 // Уже минифицированные сторонние библиотеки: повторная обработка не нужна
 // и может сломать их.

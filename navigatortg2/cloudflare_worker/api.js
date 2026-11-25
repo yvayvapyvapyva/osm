@@ -5,6 +5,8 @@
 //   lib/telegram.js  — verifyTgInitData(), tgApi()
 //   lib/db.js        — маршруты, папки, замки платных папок, доступы покупателей
 //   lib/editor.js    — EDITOR_ACTIONS, requireUser()
+//   lib/users.js     — профили Telegram-пользователей (tg_users)
+//   lib/admin.js     — админка: пользователи, просмотры, покупки
 //   lib/shop.js      — покупки, баланс звёзд, возвраты, уведомления в канал
 //   lib/bot.js       — вебхук Telegram и админ-команды бота
 //   lib/report.js    — прокси отчётов в Telegram Bot API
@@ -34,6 +36,14 @@
 //   POST /?action=my_access {initData}            — {user_id, ids:[...], expires:{id:ts}} (Telegram)
 //   POST /?action=shop_invoice {initData, folder_id} — {invoiceLink, price, folder, folder_id}
 //   POST /?action=shop_claim {initData}           — сверить оплаты, {ids:[...], expires}
+//   Админка (только ADMIN_IDS, подпись initData):
+//   POST /?action=admin_check                     — {allowed, uid}
+//   POST /?action=admin_users                     — пользователи + агрегаты (q, filter, limit, offset)
+//   POST /?action=admin_user&id=...               — профиль, просмотры, покупки
+//   POST /?action=admin_web_users                 — аккаунты веб-версии
+//   POST /?action=admin_web_user&id=...           — просмотры и покупки веб-аккаунта
+//   POST /?action=admin_stats                     — сводка и топ маршрутов
+//   POST /?action=admin_backfill                  — добрать профили через getChat
 //   Замки и доступ считаются по id папки, а не по пути из имён: у двух папок
 //   может быть одинаковое имя. Маршрут в платной папке через action=get требует
 //   tg_init_data покупателя, иначе 403 {error:'locked', id, folder, price}.
@@ -52,6 +62,8 @@
 
 import { CORS, json } from './lib/http.js';
 import { verifyTgInitData, tgApi } from './lib/telegram.js';
+import { touchTgUser } from './lib/users.js';
+import { handleAdminAction, ADMIN_ACTIONS } from './lib/admin.js';
 import {
   SHARED_ID, resolveM, findRoute, parseData, normFolder,
   lockForFolder, loadFolderIndex, folderPathIn, findFolderIdByPath,
@@ -721,7 +733,8 @@ export default {
         const routeM = resolveM(bodyData.m || url.searchParams.get('m') || '');
         if (!routeM) return json({ error: 'missing_route_name' }, 400);
         const initData = bodyData.tg_init_data || url.searchParams.get('tg_init_data') || '';
-        const { uid } = await verifyTgInitData(initData, env.TELEGRAM_TOKEN);
+        const { uid, user, authDate } = await verifyTgInitData(initData, env.TELEGRAM_TOKEN);
+        if (uid && user) await touchTgUser(env, user, authDate, 'initdata');
         let viewerId = uid ? String(uid) : '';
         if (!viewerId) {
           const session = await readWebSession(request, env);
@@ -753,6 +766,7 @@ export default {
 
         const guard = await requireUser(request, bodyData, env);
         const uid = guard.ok ? String(guard.uid || '') : '';
+        if (guard.ok && guard.user) await touchTgUser(env, guard.user, guard.authDate, 'initdata');
         const webSession = !uid ? await readWebSession(request, env) : null;
         const webAccountId = webSession ? String(webSession.account.account_id) : '';
         const viewOwnerId = uid || (webAccountId ? `web:${webAccountId}` : '');
@@ -876,6 +890,7 @@ export default {
 
       if (action === 'editor_check') {
         const guard = await requireUser(request, bodyData, env);
+        if (guard.ok && guard.user) await touchTgUser(env, guard.user, guard.authDate, 'initdata');
         const uid = guard.ok ? String(guard.uid || '') : '';
         const passwordOk = editorPasswordAllowed(bodyData.editor_password, env);
         const allowed = guard.ok && passwordOk;
@@ -888,6 +903,20 @@ export default {
         });
       }
 
+      // ---- Админ-панель ----
+      // Доступ только по подписи Telegram и списку ADMIN_IDS. Пароль редактора
+      // здесь не нужен, поэтому экшены не входят в EDITOR_ACTIONS.
+      if (ADMIN_ACTIONS.has(action)) {
+        const guard = await requireUser(request, bodyData, env);
+        if (!guard.ok) return json({ error: 'forbidden' }, 403);
+        const adminUid = String(guard.uid || '');
+        if (!adminUid || !isAdmin(adminUid, env)) {
+          return json({ error: 'forbidden' }, 403);
+        }
+        if (guard.user) await touchTgUser(env, guard.user, guard.authDate, 'admin');
+        return await handleAdminAction(action, { env, uid: adminUid, bodyData, url });
+      }
+
       // ---- Защита экшенов редактора ----
       // Любой пользователь Telegram, но каждый видит и меняет только свои
       // маршруты и папки (owner_tg_id).
@@ -895,6 +924,7 @@ export default {
       if (EDITOR_ACTIONS.has(action)) {
         const guard = await requireUser(request, bodyData, env);
         if (!guard.ok) return json({ error: 'forbidden' }, 403);
+        if (guard.user) await touchTgUser(env, guard.user, guard.authDate, 'editor');
         userUid = String(guard.uid || '');
         if (!userUid) return json({ error: 'forbidden' }, 403);
         if (!editorPasswordAllowed(bodyData.editor_password, env)) {
@@ -963,7 +993,8 @@ export default {
             : null;
           if (lock) {
             const initData = url.searchParams.get('tg_init_data') || bodyData.tg_init_data || '';
-            const { uid } = await verifyTgInitData(initData, env.TELEGRAM_TOKEN);
+            const { uid, user, authDate } = await verifyTgInitData(initData, env.TELEGRAM_TOKEN);
+            if (uid && user) await touchTgUser(env, user, authDate, 'initdata');
             // Владелец и админ открывают платную папку без покупки.
             const owner = String(row.owner_tg_id || '');
             const adminAccess = !!uid && isAdmin(uid, env);
@@ -1142,8 +1173,9 @@ export default {
 
       // Купленные папки пользователя (Telegram). Только действующие (30 дней).
       if (action === 'my_access') {
-        const initData = bodyData.initData || url.searchParams.get('tg_init_data') || '';
-        const { uid, err } = await verifyTgInitData(initData, env.TELEGRAM_TOKEN);
+        const initData = bodyData.initData || bodyData.tg_init_data || url.searchParams.get('tg_init_data') || '';
+        const { uid, user, authDate, err } = await verifyTgInitData(initData, env.TELEGRAM_TOKEN);
+        if (uid && user) await touchTgUser(env, user, authDate, 'shop');
         if (uid) {
           const expires = await accessExpires(env, uid);
           return json({ user_id: uid, ids: Object.keys(expires), expires });
@@ -1168,8 +1200,9 @@ export default {
 
       // Создать счёт на папку (Telegram Stars).
       if (action === 'shop_invoice') {
-        const initData = bodyData.initData || '';
-        const { uid, err } = await verifyTgInitData(initData, env.TELEGRAM_TOKEN);
+        const initData = bodyData.initData || bodyData.tg_init_data || '';
+        const { uid, user, authDate, err } = await verifyTgInitData(initData, env.TELEGRAM_TOKEN);
+        if (uid && user) await touchTgUser(env, user, authDate, 'shop');
         if (!uid) return json({ error: 'bad_init_data', message: err }, 401);
         // Папка задаётся по id: клиент присылает folder_id.
         const index = await loadFolderIndex(env);
@@ -1206,8 +1239,9 @@ export default {
       // Подтвердить оплаты: сверяем getStarTransactions по payload и, если вебхук
       // ещё не записал покупку, записываем её сами (подстраховка от задержки).
       if (action === 'shop_claim') {
-        const initData = bodyData.initData || '';
-        const { uid, err } = await verifyTgInitData(initData, env.TELEGRAM_TOKEN);
+        const initData = bodyData.initData || bodyData.tg_init_data || '';
+        const { uid, user, authDate, err } = await verifyTgInitData(initData, env.TELEGRAM_TOKEN);
+        if (uid && user) await touchTgUser(env, user, authDate, 'shop');
         if (!uid) return json({ error: 'bad_init_data', message: err }, 401);
         let claimed = 0;
         let offset = 0;
