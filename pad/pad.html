@@ -616,13 +616,16 @@
             position:absolute; left:50%; top:50%;
             width:44px; height:44px;
             transform:translate(-50%,-50%);
-            border-radius:50%;
+            border-radius:10px;
             background:transparent;
             pointer-events:none;
             z-index:2;
             touch-action:none;
         }
-        .pic-marker .rot-wrap.marker-drag .sign-hit-area { pointer-events:auto; }
+        .pic-marker .rot-wrap.marker-drag .sign-hit-area {
+            pointer-events:auto;
+            border:2px solid #30D158;
+        }
 
         /* Изображение машинки всегда под управляющими элементами над ней */
         .pic-marker .rot-wrap { z-index:0; }
@@ -667,14 +670,12 @@
         .text-item.text-active.fixed .text-input { background:rgba(90,90,90,0.8); }
         /* Режим перетаскивания активен: метка выделяется тонкой зелёной рамкой */
         .text-item.text-drag { outline:1px solid #30D158; outline-offset:2px; border-radius:2px; }
-        /* Режим перетаскивания активен у знака/светофора: зелёная рамка вокруг тела,
-           как у текстового поля. Класс висит на .rot-wrap; рамка — на самом корпусе
-           (img у знака, .tl у светофора), т.к. .rot-wrap имеет схлопнутый/немасштабный layout */
+        /* Режим перетаскивания активен у машинки/светофора: зелёная рамка вокруг
+           корпуса. У знака рамка рисуется на зоне захвата .sign-hit-area. */
         .pic-marker .rot-wrap.marker-drag img { outline:2px solid #30D158; outline-offset:2px; border-radius:4px; }
         .pic-marker .rot-wrap.marker-drag .tl { outline:2px solid #30D158; outline-offset:2px; border-radius:6px; }
-        /* Знак — это div со спрайтом (не img), поэтому рамка нужна отдельно.
-           Обводим всю стопку: основной знак + дополнительные. */
-        .pic-marker .rot-wrap.marker-drag .sign-stack { outline:2px solid #30D158; outline-offset:2px; border-radius:4px; }
+        /* У знака зелёная рамка — на прозрачной зоне захвата 44×44
+           (.sign-hit-area), а не на самом изображении. */
 
         .sign-stack { display:flex; flex-direction:column; align-items:center; }
         .sign-plates { display:flex; flex-direction:column; align-items:center; }
@@ -2941,7 +2942,7 @@ function updateAllPicMarkers(event) {
         let changed = false;
         const rotate = () => {
             if (!activeCar || !activeCar._isZnak) return;
-            activeCar._heading = ((activeCar._heading + dir * 15) % 360 + 360) % 360;
+            activeCar._heading = ((activeCar._heading + dir * 5) % 360 + 360) % 360;
             updatePicTransform(activeCar);
             changed = true;
         };
