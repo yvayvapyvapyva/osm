@@ -2089,7 +2089,7 @@ function buildPicMarker(isZnak, file, lat, lon, headingDeg, code) {
     const wrap = document.createElement('div');
     wrap.className = 'rot-wrap';
     wrap.style.transform = 'translate(-50%,-50%)';
-    let img, stack = null, platesEl = null;
+    let img, stack = null, platesEl = null, hitArea = null;
     if (isZnak) {
         stack = document.createElement('div');
         stack.className = 'sign-stack';
@@ -2105,6 +2105,7 @@ function buildPicMarker(isZnak, file, lat, lon, headingDeg, code) {
         const hit = document.createElement('div');
         hit.className = 'sign-hit-area';
         wrap.appendChild(hit);
+        hitArea = hit;
     } else {
         img = document.createElement('img');
         img.src = (isZnak ? 'znaki/' : 'pic/') + encodeURIComponent(file);
@@ -2139,6 +2140,7 @@ function buildPicMarker(isZnak, file, lat, lon, headingDeg, code) {
     marker._plateCodes = [];
     marker._platesEl = platesEl;
     marker._stack = stack;
+    marker._hitArea = hitArea;
     if (img.tagName === 'IMG') img.onload = () => updatePicMarker(marker);
     marker._heading = headingDeg;
     marker._lat = lat;
@@ -2523,6 +2525,7 @@ function updatePicSize(marker) {
         };
         applySignSprite(marker._img, bodyItem, imgW, imgH);
         let stackH = imgH;
+        let maxPlateW = 0;
         if (marker._platesEl) {
             // Табличка всегда того же размера, как если бы её поставили
             // отдельно: масштаб по большей стороне ZNAK_MAX_M.
@@ -2534,8 +2537,17 @@ function updatePicSize(marker) {
                 const plateW = aspect >= 1 ? maxPx : maxPx * aspect;
                 const plateH = aspect >= 1 ? maxPx / aspect : maxPx;
                 applySignSprite(plate, item, plateW, plateH);
+                maxPlateW = Math.max(maxPlateW, plateW);
                 stackH += plateH + 2;
             });
+        }
+        // Рамка/зона захвата не меньше 44px и не меньше самого знака
+        // (с учётом табличек). На сильном приближении растёт вместе со знаком.
+        if (marker._hitArea) {
+            const hitW = Math.max(44, imgW, maxPlateW);
+            const hitH = Math.max(44, stackH);
+            marker._hitArea.style.width = hitW + 'px';
+            marker._hitArea.style.height = hitH + 'px';
         }
         if (marker._leg) {
             // Одна ножка на всю стопку: считаем от реального размера
