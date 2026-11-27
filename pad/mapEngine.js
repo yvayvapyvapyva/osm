@@ -55,48 +55,32 @@
         const n = Math.pow(2, z);
         const worldPx = 256 * n;
 
-        // Границы MapLibre-тайла по широте и соответствующий им диапазон
-        // строк в эллипсоидной проекции Яндекса (EPSG:3395).
-        const latTop = webRowToLat(256 * y, worldPx);
-        const latBottom = webRowToLat(256 * (y + 1), worldPx);
-        const yStart = latToYandexRow(latTop, worldPx);
-        const yEnd = latToYandexRow(latBottom, worldPx);
-        const span = yEnd - yStart;
-        if (!(span > 0)) throw new Error('Некорректный диапазон тайла Яндекса');
+        const lat = webRowToLat(256 * y, worldPx);
+        const yRow = latToYandexRow(lat, worldPx);
+        let srcY = Math.floor(yRow / 256);
+        srcY = Math.max(0, Math.min(n - 1, srcY));
+        const shiftUp = Math.max(0, Math.min(255.999, yRow - 256 * srcY));
 
-        // На широте Нижнего Новгорода span ≈ 255.47 px, а не 256.
-        // Поэтому исходные строки не обрезаем, а растягиваем на 256 px:
-        // так на стыках нет накопленного сдвига и скачков в 1 px.
-        const scaleY = 256 / span;
-        const firstRow = Math.max(0, Math.min(n - 1, Math.floor(yStart / 256)));
-        const lastRow = Math.max(firstRow, Math.min(n - 1, Math.floor((yEnd - 1e-9) / 256)));
-        const rows = [];
-        for (let row = firstRow; row <= lastRow; row += 1) rows.push(row);
+        // Целочисленный сдвиг убирает видимую линию на стыке тайлов.
+        const snap = Math.max(0, Math.min(255, Math.round(shiftUp)));
 
         const host = layer === 'sat' ? 'core-sat' : 'core-renderer-tiles';
         const base = 'https://' + host + '.maps.yandex.net/tiles?l=' + layer + '&x=' + x + '&y=';
         const signal = abortController && abortController.signal;
-        const images = await Promise.all(rows.map(function (row, index) {
-            const url = base + row + '&z=' + z;
-            // Первая строка обязательна, остальные — по возможности.
-            return index === 0
-                ? fetchTileBitmap(url, signal)
-                : fetchTileBitmap(url, signal).catch(function () { return null; });
-        }));
+        const secondY = Math.min(n - 1, srcY + 1);
+        const images = await Promise.all([
+            fetchTileBitmap(base + srcY + '&z=' + z, signal),
+            snap > 0
+                ? fetchTileBitmap(base + secondY + '&z=' + z, signal).catch(function () { return null; })
+                : Promise.resolve(null)
+        ]);
+        const imgA = images[0], imgB = images[1];
 
         const c = makeCanvas(256, 256);
-        c.ctx.imageSmoothingEnabled = true;
-        // Составляем строки в их собственных координатах и одним преобразованием
-        // растягиваем весь диапазон на 256 px. Так между исходными строками
-        // нет ни щели, ни дублирования пикселя.
-        c.ctx.setTransform(1, 0, 0, scaleY, 0, -yStart * scaleY);
-        rows.forEach(function (row, index) {
-            const img = images[index];
-            if (!img) return;
-            c.ctx.drawImage(img, 0, row * 256, 256, 256);
-            if (img.close) img.close();
-        });
-        c.ctx.setTransform(1, 0, 0, 1, 0, 0);
+        c.ctx.drawImage(imgA, 0, -snap);
+        if (imgB) c.ctx.drawImage(imgB, 0, 256 - snap);
+        if (imgA.close) imgA.close();
+        if (imgB && imgB.close) imgB.close();
 
         const data = (c.offscreen && typeof c.canvas.transferToImageBitmap === 'function')
             ? c.canvas.transferToImageBitmap()
@@ -138,9 +122,9 @@
                 }
             },
             layers: [
-                { id: 'pad-yandex-sat', type: 'raster', source: 'pad-yandex-sat', paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0 } },
-                { id: 'pad-yandex-map', type: 'raster', source: 'pad-yandex-map', layout: { visibility: 'none' }, paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0 } },
-                { id: 'pad-yandex-skl', type: 'raster', source: 'pad-yandex-skl', layout: { visibility: 'none' }, paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0 } }
+                { id: 'pad-yandex-sat', type: 'raster', source: 'pad-yandex-sat' },
+                { id: 'pad-yandex-map', type: 'raster', source: 'pad-yandex-map', layout: { visibility: 'none' } },
+                { id: 'pad-yandex-skl', type: 'raster', source: 'pad-yandex-skl', layout: { visibility: 'none' } }
             ]
         };
     }
