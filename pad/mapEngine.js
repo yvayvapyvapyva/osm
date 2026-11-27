@@ -132,6 +132,7 @@
     /* ---------- Подложка ---------- */
 
     const BASE_LAYER_KEY = 'padBaseLayer';
+    const BASE_LAYER_EDITOR_KEY = 'padBaseLayerEditor';
     const BASE_LAYER_MODES = ['sat', 'map', 'hybrid'];
     let baseLayerMode = 'sat';
     let currentPadMap = null;
@@ -140,9 +141,13 @@
         return document.documentElement.classList.contains('scene-viewer');
     }
 
+    function baseLayerStorageKey() {
+        return isViewerMode() ? BASE_LAYER_KEY : BASE_LAYER_EDITOR_KEY;
+    }
+
     function readSavedBaseLayer() {
         try {
-            const value = localStorage.getItem(BASE_LAYER_KEY);
+            const value = localStorage.getItem(baseLayerStorageKey());
             return BASE_LAYER_MODES.indexOf(value) !== -1 ? value : 'sat';
         } catch (e) {
             return 'sat';
@@ -150,7 +155,7 @@
     }
 
     function saveBaseLayer(mode) {
-        try { localStorage.setItem(BASE_LAYER_KEY, mode); } catch (e) {}
+        try { localStorage.setItem(baseLayerStorageKey(), mode); } catch (e) {}
     }
 
     function applyBaseLayer(map, mode) {
@@ -389,7 +394,7 @@
             const zoomRange = options.zoomRange || {};
             const center = loc.center ? [loc.center[0], loc.center[1]] : [43.9968, 56.3269];
 
-            baseLayerMode = isViewerMode() ? readSavedBaseLayer() : 'sat';
+            baseLayerMode = readSavedBaseLayer();
             this._map = new maplibregl.Map({
                 container: container,
                 style: yandexStyle(),
