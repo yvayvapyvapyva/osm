@@ -1868,6 +1868,9 @@ async function enterSignsLayer() {
     setActiveCar(null);
     signsLayerMode = true;
     document.body.classList.add('signs-layer-mode');
+    // В режиме знаков синяя точка геопозиции должна быть видна всегда:
+    // если её ещё нет (например, PAD открыт по ссылке на сцену), запрашиваем.
+    if (typeof window.ensureUserLocation === 'function') window.ensureUserLocation();
     try {
         await loadSignsLayer();
     } catch (e) {
@@ -2708,6 +2711,24 @@ function updateAllPicMarkers(event) {
             if (flyPending) flyToUser();
         }, () => { userWatchId = null; }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 });
     }
+
+    // Геопозиция для режима знаков: показываем точку, даже если PAD открыт
+    // по ссылке на сцену и стартовое автоцентрирование было пропущено.
+    window.ensureUserLocation = function () {
+        if (!navigator.geolocation) return;
+        try { startUserTracking(); } catch (e) {}
+        if (lastPos) {
+            updateMarker();
+            return;
+        }
+        try {
+            getPos().then(pos => {
+                if (!pos) return;
+                lastPos = [pos[1], pos[0]];
+                updateMarker();
+            }).catch(() => {});
+        } catch (e) {}
+    };
 
     document.getElementById('locateBtn').addEventListener('click', () => {
         startUserTracking();
