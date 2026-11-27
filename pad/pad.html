@@ -576,6 +576,8 @@
             background:rgba(255,255,255,0.3); border-color:#fff;
             box-shadow:0 0 8px 2px rgba(255,255,255,0.45);
         }
+        #signRotCCWBtn, #signRotCWBtn { width:36px; }
+        body.signs-layer-mode #signalBtns { gap:8px; }
         #signDragBtn.active,
         #tlDragBtn.active {
             background:rgba(48,209,88,0.5); border-color:#30D158; box-shadow:none;
@@ -608,6 +610,19 @@
         .spinner { width:40px; height:40px; border:3px solid rgba(255,255,255,0.15); border-top-color:#30D158; border-radius:50%; animation:spin 0.8s linear infinite; }
         @keyframes spin { to { transform:rotate(360deg); } }
         .pic-marker { max-width:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:none; }
+        /* Невидимая зона захвата знака: 44×44 px, чтобы попадать пальцем
+           даже когда сам знак на мелком масштабе совсем маленький. */
+        .sign-hit-area {
+            position:absolute; left:50%; top:50%;
+            width:44px; height:44px;
+            transform:translate(-50%,-50%);
+            border-radius:50%;
+            background:transparent;
+            pointer-events:none;
+            z-index:2;
+            touch-action:none;
+        }
+        .pic-marker .rot-wrap.marker-drag .sign-hit-area { pointer-events:auto; }
 
         /* Изображение машинки всегда под управляющими элементами над ней */
         .pic-marker .rot-wrap { z-index:0; }
@@ -843,6 +858,8 @@
     <div class="sig-fab" id="sigRightBtn"><svg viewBox="0 0 22 10" width="30" height="13.6" fill="currentColor"><rect x="3" y="2.5" width="8" height="5" rx="1.2"/><polygon points="11,0.5 19,5 11,9.5"/></svg></div>
     <div class="sig-fab" id="signLegBtn" style="display:none"><svg viewBox="0 0 24 24" width="20" height="20"><rect x="9" y="2" width="6" height="20" rx="3" fill="#8E8E93" stroke="#fff" stroke-width="1"/></svg></div>
     <div class="sig-fab" id="signPlatesBtn" style="display:none" title="Знаки на столбе"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/><path d="M19 15v6M16 18h6"/></svg></div>
+    <div class="sig-fab" id="signRotCCWBtn" style="display:none" title="Повернуть против часовой стрелки"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7.11 8.53 5.7 7.11C4.8 8.27 4.24 9.61 4.07 11h2.02c.14-.87.49-1.72 1.02-2.47zM6.09 13H4.07c.17 1.39.72 2.73 1.62 3.89l1.41-1.42c-.52-.75-.87-1.59-1.01-2.47zm1.01 5.32c1.16.9 2.51 1.44 3.9 1.61V17.9c-.87-.15-1.71-.49-2.46-1.03L7.1 18.32zM13 4.07V1L8.45 5.55 13 10V6.09c2.84.48 5 2.94 5 5.91s-2.16 5.43-5 5.91v2.02c3.95-.49 7-3.85 7-7.93s-3.05-7.44-7-7.93z"/></svg></div>
+    <div class="sig-fab" id="signRotCWBtn" style="display:none" title="Повернуть по часовой стрелке"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style="transform:scaleX(-1)"><path d="M7.11 8.53 5.7 7.11C4.8 8.27 4.24 9.61 4.07 11h2.02c.14-.87.49-1.72 1.02-2.47zM6.09 13H4.07c.17 1.39.72 2.73 1.62 3.89l1.41-1.42c-.52-.75-.87-1.59-1.01-2.47zm1.01 5.32c1.16.9 2.51 1.44 3.9 1.61V17.9c-.87-.15-1.71-.49-2.46-1.03L7.1 18.32zM13 4.07V1L8.45 5.55 13 10V6.09c2.84.48 5 2.94 5 5.91s-2.16 5.43-5 5.91v2.02c3.95-.49 7-3.85 7-7.93s-3.05-7.44-7-7.93z"/></svg></div>
     <div class="sig-fab" id="signDragBtn" style="display:none"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M13 24C9.74 24 6.81 22 5.6 19L2.57 11.37C2.26 10.58 3 9.79 3.81 10.05L4.6 10.31C5.16 10.5 5.62 10.92 5.84 11.47L7.25 15H8V3.25C8 2.56 8.56 2 9.25 2S10.5 2.56 10.5 3.25V12H11.5V1.25C11.5 .56 12.06 0 12.75 0S14 .56 14 1.25V12H15V2.75C15 2.06 15.56 1.5 16.25 1.5C16.94 1.5 17.5 2.06 17.5 2.75V12H18.5V5.75C18.5 5.06 19.06 4.5 19.75 4.5S21 5.06 21 5.75V16C21 20.42 17.42 24 13 24Z"/></svg></div>
     <div class="sig-fab danger" id="sigDelBtn"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></div>
     <div class="sig-fab play" id="sigPlayBtn" style="display:none">
@@ -1757,6 +1774,10 @@ function updateSignalBtns() {
         platesBtn.style.display = isZnak ? '' : 'none';
         platesBtn.classList.toggle('active', isZnak && znakPanelMode === 'attach');
     }
+    ['signRotCCWBtn', 'signRotCWBtn'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) b.style.display = isZnak ? '' : 'none';
+    });
     if (isZnak && znakPanelMode === 'attach' &&
         document.getElementById('znakModal').classList.contains('visible')) {
         buildZnakGrid();
@@ -2079,6 +2100,10 @@ function buildPicMarker(isZnak, file, lat, lon, headingDeg, code) {
         platesEl.className = 'sign-plates';
         stack.appendChild(platesEl);
         wrap.appendChild(stack);
+        // Прозрачная зона 44×44 для пальца; включается в режиме перемещения.
+        const hit = document.createElement('div');
+        hit.className = 'sign-hit-area';
+        wrap.appendChild(hit);
     } else {
         img = document.createElement('img');
         img.src = (isZnak ? 'znaki/' : 'pic/') + encodeURIComponent(file);
@@ -2236,6 +2261,21 @@ function setupTopDrag(marker) {
             setActiveCar(marker);
             if (!marker._dragEnabled) return;
         }
+        if (marker._isZnak) {
+            // Знак двигаем напрямую, без «дуги» и автоповорота: ориентация
+            // меняется только кнопками поворота.
+            armed = true;
+            active = true;
+            pid = e.pointerId;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            downLat = marker._lat;
+            downLon = marker._lon;
+            downHeading = marker._heading;
+            marker.update({ draggable: false });
+            map.update({ behaviors: [] });
+            return;
+        }
         armed = true; active = false; pid = e.pointerId;
         lastX = e.clientX; lastY = e.clientY; hasPrev = false;
         setActiveCar(marker);
@@ -2261,6 +2301,25 @@ function setupTopDrag(marker) {
 
     window.addEventListener('pointermove', e => {
         if (!active || e.pointerId !== pid) return;
+        if (marker._isZnak) {
+            const dx = e.clientX - lastX;
+            const dy = e.clientY - lastY;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            if (dx || dy) {
+                const mpp = metersPerPixel(marker._lat);
+                if (mpp) {
+                    const R = mapRot * Math.PI / 180;
+                    const dEast = (dx * Math.cos(R) + dy * Math.sin(R)) * mpp;
+                    const dNorth = (dx * Math.sin(R) - dy * Math.cos(R)) * mpp;
+                    marker._lat += dNorth / 111320;
+                    marker._lon += dEast / (111320 * Math.cos(marker._lat * Math.PI / 180));
+                    marker.update({ coordinates: [marker._lon, marker._lat] });
+                    updatePicMarker(marker);
+                }
+            }
+            return;
+        }
         const mpp = metersPerPixel(marker._lat);
         const R = mapRot * Math.PI / 180;
         // Захват вперёд/назад: езда по дуге с поворотом курса
@@ -2874,6 +2933,44 @@ function updateAllPicMarkers(event) {
             clearTimeout(lpTimer); lpTimer = null;
         });
     }
+    function setupSignRotateBtn(btnId, dir) {
+        const btn = document.getElementById(btnId);
+        if (!btn) return;
+        let holdTimer = null;
+        let repeatTimer = null;
+        let changed = false;
+        const rotate = () => {
+            if (!activeCar || !activeCar._isZnak) return;
+            activeCar._heading = ((activeCar._heading + dir * 15) % 360 + 360) % 360;
+            updatePicTransform(activeCar);
+            changed = true;
+        };
+        const stop = () => {
+            clearTimeout(holdTimer);
+            clearInterval(repeatTimer);
+            holdTimer = null;
+            repeatTimer = null;
+            if (changed) {
+                changed = false;
+                commit();
+            }
+        };
+        btn.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            e.stopPropagation();
+            changed = false;
+            rotate();
+            holdTimer = setTimeout(() => {
+                repeatTimer = setInterval(rotate, 100);
+            }, 450);
+        });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => {
+            btn.addEventListener(ev, stop);
+        });
+    }
+    setupSignRotateBtn('signRotCCWBtn', -1);
+    setupSignRotateBtn('signRotCWBtn', 1);
+
     document.getElementById('signLegBtn').addEventListener('pointerdown', e => {
         e.preventDefault();
         e.stopPropagation();
