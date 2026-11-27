@@ -182,26 +182,35 @@
         }
         body.signs-layer-mode #savePddGroup #pddBtn,
         body.signs-layer-mode #savePddGroup #saveBtn { display:none !important; }
+        body.signs-layer-mode #savePddGroup #viewerHelpBtn { display:none !important; }
         body.controls-hidden #baseLayerPanel { display:none !important; }
-        html.scene-viewer #baseLayerWrap,
-        html.scene-viewer #baseLayerBtn,
-        html.scene-viewer #baseLayerPanel { display:none !important; }
+        #savePddGroup #viewerHelpBtn {
+            position:static; top:auto; right:auto; left:auto;
+            width:52px; height:52px; border-radius:26px;
+            display:flex; flex:0 0 auto;
+        }
         @media (max-width: 420px) {
             body #savePddGroup { gap:6px; }
             #savePddGroup #baseLayerBtn { width:40px; height:40px; }
-            #savePddGroup #saveBtn { width:44px; height:44px; }
+            #savePddGroup #saveBtn:not(.viewer-districts) { width:44px; height:44px; }
+            #savePddGroup #saveBtn.viewer-districts { height:44px; }
+            #savePddGroup #viewerHelpBtn { width:44px; height:44px; }
             body #historyBtn .rot-btn, body #rotateBtn .rot-btn { width:36px; }
         }
         @media (max-width: 340px) {
             body #savePddGroup { gap:4px; }
             #savePddGroup #baseLayerBtn { width:36px; height:36px; }
-            #savePddGroup #saveBtn { width:40px; height:40px; }
+            #savePddGroup #saveBtn:not(.viewer-districts) { width:40px; height:40px; }
+            #savePddGroup #saveBtn.viewer-districts { height:40px; }
+            #savePddGroup #viewerHelpBtn { width:40px; height:40px; }
             body #historyBtn .rot-btn, body #rotateBtn .rot-btn { width:32px; }
         }
         @media (max-width: 320px) {
             body #savePddGroup { gap:3px; }
             #savePddGroup #baseLayerBtn { width:34px; height:34px; }
-            #savePddGroup #saveBtn { width:38px; height:38px; }
+            #savePddGroup #saveBtn:not(.viewer-districts) { width:38px; height:38px; }
+            #savePddGroup #saveBtn.viewer-districts { height:38px; }
+            #savePddGroup #viewerHelpBtn { width:38px; height:38px; }
         }
         @media (max-width: 399px) {
             #addPicBtn, #textBtn, #drawBtn, #eraserBtn,
@@ -891,7 +900,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="mapEngine.js?v=4"></script>
+<script src="mapEngine.js?v=5"></script>
 <script src="pdd.js"></script>
 <script>
 let map = null, userMarker = null, lastPos = null;
@@ -3330,7 +3339,7 @@ function updateAllPicMarkers(event) {
 <script src="padtext.js"></script>
 <script src="recplay.js"></script>
 <script src="trafficlights.js"></script>
-<script src="saveState.js?v=19"></script>
+<script src="saveState.js?v=20"></script>
 <script>
 // Deep-link сцены: startapp содержит s + постоянный ID сцены.
 // Сцены общие, привязки к аккаунту нет.
@@ -3411,6 +3420,23 @@ function updateAllPicMarkers(event) {
 <script>
 // Справка вьювера: кнопка «?» открывает описание машинок и манёвров.
 (function () {
+    // Единая синхронизация активной подложки для PAD и вьювера.
+    function syncAllBaseLayerButtons(mode) {
+        document.querySelectorAll('#baseLayerPanel button, #viewerBaseButtons button').forEach(function (b) {
+            b.classList.toggle('active', b.getAttribute('data-base-layer') === mode);
+        });
+    }
+    window.padSyncBaseLayerButtons = syncAllBaseLayerButtons;
+    window.addEventListener('padbaselayerchange', function (event) {
+        const mode = event.detail && event.detail.mode;
+        if (mode) syncAllBaseLayerButtons(mode);
+    });
+    setTimeout(function () {
+        if (typeof window.padGetBaseLayer === 'function') {
+            syncAllBaseLayerButtons(window.padGetBaseLayer());
+        }
+    }, 1500);
+
     const btn = document.getElementById('viewerHelpBtn');
     const modal = document.getElementById('viewerHelpModal');
     const close = document.getElementById('viewerHelpClose');
@@ -3426,6 +3452,10 @@ function updateAllPicMarkers(event) {
     // Переключение подложки: спутник / схема / гибрид.
     const baseButtons = Array.from(document.querySelectorAll('#viewerBaseButtons button'));
     function syncBaseButtons(mode) {
+        if (typeof window.padSyncBaseLayerButtons === 'function') {
+            window.padSyncBaseLayerButtons(mode);
+            return;
+        }
         baseButtons.forEach(function (b) {
             b.classList.toggle('active', b.getAttribute('data-base-layer') === mode);
         });
@@ -3433,11 +3463,10 @@ function updateAllPicMarkers(event) {
     baseButtons.forEach(function (b) {
         b.addEventListener('click', function () {
             const mode = b.getAttribute('data-base-layer');
-            if (typeof window.padSetBaseLayer === 'function') {
-                syncBaseButtons(window.padSetBaseLayer(mode));
-            } else {
-                syncBaseButtons(mode);
-            }
+            const applied = typeof window.padSetBaseLayer === 'function'
+                ? window.padSetBaseLayer(mode)
+                : mode;
+            syncBaseButtons(applied);
         });
     });
     syncBaseButtons(typeof window.padGetBaseLayer === 'function' ? window.padGetBaseLayer() : 'sat');
@@ -3447,6 +3476,10 @@ function updateAllPicMarkers(event) {
     const padBasePanel = document.getElementById('baseLayerPanel');
     const padBaseButtons = Array.from(document.querySelectorAll('#baseLayerPanel button'));
     function syncPadBaseButtons(mode) {
+        if (typeof window.padSyncBaseLayerButtons === 'function') {
+            window.padSyncBaseLayerButtons(mode);
+            return;
+        }
         padBaseButtons.forEach(function (b) {
             b.classList.toggle('active', b.getAttribute('data-base-layer') === mode);
         });

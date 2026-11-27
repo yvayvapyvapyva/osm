@@ -838,11 +838,9 @@
     function init() {
         const group = document.createElement('div');
         group.id = 'savePddGroup';
-        // В PAD слева от ПДД — кнопка подложки. Во вьювере она не нужна.
-        if (!viewOnly) {
-            const baseWrap = document.getElementById('baseLayerWrap');
-            if (baseWrap) group.appendChild(baseWrap);
-        }
+        // Слева от ПДД/«Районы» — кнопка подложки. В PAD и во вьювере.
+        const baseWrap = document.getElementById('baseLayerWrap');
+        if (baseWrap) group.appendChild(baseWrap);
         const pddBtn = document.getElementById('pddBtn');
         if (pddBtn) group.appendChild(pddBtn);
         document.body.appendChild(group);
@@ -905,6 +903,11 @@
             btn.addEventListener('contextmenu', event => event.preventDefault());
         }
         group.appendChild(btn);
+        if (viewOnly) {
+            // Во вьювере «?» стоит справа от кнопки «Районы».
+            const helpBtn = document.getElementById('viewerHelpBtn');
+            if (helpBtn) group.appendChild(helpBtn);
+        }
 
         const css = document.createElement('style');
         css.textContent = '#savePddGroup{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;z-index:9006;pointer-events:none;touch-action:manipulation;}'

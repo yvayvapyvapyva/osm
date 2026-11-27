@@ -179,6 +179,9 @@
         if (currentPadMap && currentPadMap._map && currentPadMap._ready) {
             applyBaseLayer(currentPadMap._map, mode);
         }
+        try {
+            window.dispatchEvent(new CustomEvent('padbaselayerchange', { detail: { mode: baseLayerMode } }));
+        } catch (e) {}
         return baseLayerMode;
     };
 
@@ -436,6 +439,9 @@
                 if (this._ready) return;
                 this._ready = true;
                 applyBaseLayer(this._map, baseLayerMode);
+                try {
+                    window.dispatchEvent(new CustomEvent('padbaselayerchange', { detail: { mode: baseLayerMode } }));
+                } catch (e) {}
                 const q = this._pending;
                 this._pending = [];
                 q.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
