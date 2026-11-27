@@ -838,6 +838,11 @@
     function init() {
         const group = document.createElement('div');
         group.id = 'savePddGroup';
+        // В PAD слева от ПДД — кнопка подложки. Во вьювере она не нужна.
+        if (!viewOnly) {
+            const baseWrap = document.getElementById('baseLayerWrap');
+            if (baseWrap) group.appendChild(baseWrap);
+        }
         const pddBtn = document.getElementById('pddBtn');
         if (pddBtn) group.appendChild(pddBtn);
         document.body.appendChild(group);
