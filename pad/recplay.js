@@ -405,7 +405,17 @@
     }
 
     function maxDurOf(cars) {
-        return Math.max.apply(null, cars.map(endPhase).concat(1)) || 1;
+        // Полная длительность записи, а не обрезанный интервал: шкала и цикл
+        // не должны сжиматься, пока двигаешь правый ползунок.
+        return Math.max.apply(null, cars.map(fullPhase).concat(1)) || 1;
+    }
+
+    function fullPhase(m) {
+        if (m._isTl && m._tlRec && m._tlRec.length) {
+            return (m._phaseOffset || 0) + m._tlRec[m._tlRec.length - 1].t;
+        }
+        if (!m._samples || m._samples.length < 2) return 0;
+        return (m._phaseOffset || 0) + (m._samples[m._samples.length - 1].t || 0);
     }
 
     // Длительность цикла машинки (мс): заданное поле или общий период воспроизведения.
@@ -413,7 +423,7 @@
         return (m._loopMs != null && m._loopMs > 0) ? m._loopMs : _maxDur;
     }
 
-    // Самая длинная запись на сцене — значение цикла по умолчанию.
+    // Самая длинная полная запись на сцене — значение цикла по умолчанию.
     function loopDefaultMs() {
         return maxDurOf(playables().concat(tlRecMarkers()));
     }
