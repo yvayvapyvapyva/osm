@@ -246,13 +246,13 @@ const EDITOR_URL = 'https://editor.ainstruktor.ru/editor.html';
 
 const APP = {
     map: null, userMarker: null, lastPos: null, lastAz: 0, rawAz: 0, hasHeading: false, lastTilt: 0, lastZoom: 17, autoCenter: false, currentSpeed: 0,
-    lastFixTime: 0, _lastGoodFixAt: 0, _weakToastAt: 0, _azBasePos: null, _speedFallback: null,
+    lastFixTime: 0, _lastGoodFixAt: 0, _weakToastAt: 0, _speedFallback: null,
     _geoWatchId: null, _geoErrorAt: 0, _geoDenied: false,
     navPoints: [],     navCurrentIndex: 0, _routeTotalDistance: 0,
     navAudio: new Audio(), _commentAudio: new Audio(),
     navConfig: {
         TRIGGER_DIST: 25, AZ_TOLERANCE: 45, SPEED_THRESHOLD: 2,
-        ACCURACY_LIMIT: 150, WEAK_FIX_GRACE: 8000, HEADING_MIN_DIST: 2,
+        ACCURACY_LIMIT: 150, WEAK_FIX_GRACE: 8000,
         /* Порог удара — в g (как показывает шок-бар). */
         SHOCK_THRESHOLD: 0, SHOCK_PHRASE: 'Сильный удар',
         SPEED_ALERT_THRESHOLD: 58, SPEED_ALERT_PHRASE: 'Превышение скорости'
@@ -840,7 +840,7 @@ function onGeoPosition(pos) {
     const dt = APP.lastFixTime ? Math.min((now - APP.lastFixTime) / 1000, 10) : 0;
     const moved = APP.lastPos ? getGeoDistance(APP.lastPos, coords) : 0;
     const speed = estimateSpeed(pos.coords.speed, moved, dt);
-    const heading = estimateHeading(coords, speed, pos.coords.heading);
+    const heading = estimateHeading(coords, speed);
 
     APP.lastFixTime = now;
     APP.lastPos = coords;
@@ -876,26 +876,18 @@ function estimateSpeed(reported, moved, dt) {
     return APP._speedFallback;
 }
 
-function estimateHeading(coords, speedKmh, reported) {
-    if (speedKmh < APP.navConfig.SPEED_THRESHOLD) {
-        // Стоим: курс не обновляем, чтобы стрелка не крутилась на месте.
-        APP._azBasePos = null;
-        return null;
-    }
-
-    if (Number.isFinite(reported) && reported >= 0 && reported <= 360) {
-        APP._azBasePos = null;
-        return reported % 360;
-    }
-
-    // Фолбэк: азимут по перемещению от базовой точки. База сдвигается только
-    // после заметного смещения, поэтому отдельный шумный фикс не даёт скачка.
-    if (!APP._azBasePos) APP._azBasePos = APP.lastPos;
-    if (!APP._azBasePos) return null;
-    if (getGeoDistance(APP._azBasePos, coords) < APP.navConfig.HEADING_MIN_DIST) return null;
-    const azimuth = calcAzimuth(APP._azBasePos, coords);
-    APP._azBasePos = coords;
-    return azimuth;
+// Курс — по перемещению между двумя последними фиксами, как в версии до
+// 7fda938. coords.heading не используем: на iOS он может не обновляться, и
+// стрелка замирает на одном направлении, хотя машина едет. Ограничение
+// только по скорости: ниже SPEED_THRESHOLD курс не трогаем, чтобы стрелка
+// не крутилась на месте.
+function estimateHeading(coords, speedKmh) {
+    if (speedKmh < APP.navConfig.SPEED_THRESHOLD) return null;
+    if (!APP.lastPos) return null;
+    // Кэшированный фикс с теми же координатами: азимут по нулевому смещению
+    // дал бы скачок на север.
+    if (!(getGeoDistance(APP.lastPos, coords) > 0)) return null;
+    return calcAzimuth(APP.lastPos, coords);
 }
 
 function onGeoError(error) {
