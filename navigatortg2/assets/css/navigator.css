@@ -450,7 +450,7 @@ button, input, select, textarea {
 }
 
 .cmd-banner.is-pulsing::after {
-    animation: cmdBannerRing 2.5s ease-out 1;
+    animation: cmdBannerRing 3s ease-out 1;
 }
 
 .cmd-banner.hidden {
@@ -467,38 +467,48 @@ button, input, select, textarea {
 }
 
 .cmd-banner.is-pulsing {
-    animation: cmdBannerPulse 2.5s ease-out 1;
+    animation: cmdBannerPulse 3s ease-out 1;
 }
 
-/* Пять импульсов за 2,5 с (~2 Гц) — в пределах безопасных 3 Гц. Яркость
+/* Семь импульсов за 3 с (~2,3 Гц) — в пределах безопасных 3 Гц. Яркость
    анимируется фильтром, поэтому подходит любой цвет точки. */
 @keyframes cmdBannerPulse {
-    0%   { filter: brightness(1); }
-    6%   { filter: brightness(1.55); }
-    16%  { filter: brightness(1); }
-    26%  { filter: brightness(1.55); }
-    36%  { filter: brightness(1); }
-    46%  { filter: brightness(1.55); }
-    56%  { filter: brightness(1); }
-    66%  { filter: brightness(1.55); }
-    76%  { filter: brightness(1); }
-    86%  { filter: brightness(1.55); }
-    100% { filter: brightness(1); }
+    0%     { filter: brightness(1); }
+    4%     { filter: brightness(1.55); }
+    9%     { filter: brightness(1); }
+    18.28% { filter: brightness(1.55); }
+    23.28% { filter: brightness(1); }
+    32.57% { filter: brightness(1.55); }
+    37.57% { filter: brightness(1); }
+    46.85% { filter: brightness(1.55); }
+    51.85% { filter: brightness(1); }
+    61.14% { filter: brightness(1.55); }
+    66.14% { filter: brightness(1); }
+    75.42% { filter: brightness(1.55); }
+    80.42% { filter: brightness(1); }
+    89.71% { filter: brightness(1.55); }
+    94.71% { filter: brightness(1); }
+    100%   { filter: brightness(1); }
 }
 
-/* Белая окантовка плашки — те же пять импульсов, что у рамки экрана. */
+/* Белая окантовка плашки — те же семь импульсов, что у рамки экрана. */
 @keyframes cmdBannerRing {
-    0%   { opacity: 0; }
-    6%   { opacity: 0.95; }
-    16%  { opacity: 0; }
-    26%  { opacity: 0.95; }
-    36%  { opacity: 0; }
-    46%  { opacity: 0.95; }
-    56%  { opacity: 0; }
-    66%  { opacity: 0.95; }
-    76%  { opacity: 0; }
-    86%  { opacity: 0.95; }
-    100% { opacity: 0; }
+    0%     { opacity: 0; }
+    4%     { opacity: 0.95; }
+    9%     { opacity: 0; }
+    18.28% { opacity: 0.95; }
+    23.28% { opacity: 0; }
+    32.57% { opacity: 0.95; }
+    37.57% { opacity: 0; }
+    46.85% { opacity: 0.95; }
+    51.85% { opacity: 0; }
+    61.14% { opacity: 0.95; }
+    66.14% { opacity: 0; }
+    75.42% { opacity: 0.95; }
+    80.42% { opacity: 0; }
+    89.71% { opacity: 0.95; }
+    94.71% { opacity: 0; }
+    100%   { opacity: 0; }
 }
 
 /* Периметр экрана: центр прозрачный, белое свечение идёт от краёв — это
@@ -518,21 +528,26 @@ button, input, select, textarea {
 }
 
 .visual-pulse.is-pulsing {
-    animation: visualPulse 2.5s ease-out 1;
+    animation: visualPulse 3s ease-out 1;
 }
 
 @keyframes visualPulse {
-    0%   { opacity: 0; }
-    6%   { opacity: 0.88; }
-    16%  { opacity: 0; }
-    26%  { opacity: 0.88; }
-    36%  { opacity: 0; }
-    46%  { opacity: 0.88; }
-    56%  { opacity: 0; }
-    66%  { opacity: 0.88; }
-    76%  { opacity: 0; }
-    86%  { opacity: 0.88; }
-    100% { opacity: 0; }
+    0%     { opacity: 0; }
+    4%     { opacity: 0.88; }
+    9%     { opacity: 0; }
+    18.28% { opacity: 0.88; }
+    23.28% { opacity: 0; }
+    32.57% { opacity: 0.88; }
+    37.57% { opacity: 0; }
+    46.85% { opacity: 0.88; }
+    51.85% { opacity: 0; }
+    61.14% { opacity: 0.88; }
+    66.14% { opacity: 0; }
+    75.42% { opacity: 0.88; }
+    80.42% { opacity: 0; }
+    89.71% { opacity: 0.88; }
+    94.71% { opacity: 0; }
+    100%   { opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
