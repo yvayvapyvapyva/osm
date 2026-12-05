@@ -366,13 +366,15 @@ function applyCmdBannerConfig() {
     }
 }
 
-// Спидометр справа не должен попадать под выросшую плашку: сдвигаем его
-// ровно на столько, насколько баннер опускается ниже своей базовой позиции.
+// Спидометр справа и кнопка привязки не должны попадать под выросшую плашку:
+// сдвигаем их ровно на столько, насколько баннер опускается ниже их позиций.
 function syncCmdBannerHeight() {
     const banner = $('cmdBanner');
     let height = 0;
     if (banner && !banner.classList.contains('hidden')) height = banner.offsetHeight;
-    document.documentElement.style.setProperty('--cmdBannerShift', Math.max(0, height - 85) + 'px');
+    const style = document.documentElement.style;
+    style.setProperty('--cmdBannerShift', Math.max(0, height - 25) + 'px');    // спидометр: top 165, ниже кнопки привязки
+    style.setProperty('--cmdBannerShiftNav', Math.max(0, height - 20) + 'px'); // привязка: top 100
 }
 
 function pulseCmdBanner() {
@@ -382,6 +384,21 @@ function pulseCmdBanner() {
         void el.offsetWidth; // перезапуск CSS-анимации
         el.classList.add('is-pulsing');
     });
+}
+
+// Текст плашки — чёрный на светлых цветах точки и белый на тёмных.
+function bannerTextColor(hex) {
+    const match = /^#([0-9a-f]{6})$/i.exec(String(hex || ''));
+    if (!match) return '#14100A';
+    const n = parseInt(match[1], 16);
+    const channel = (v) => {
+        v /= 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    };
+    const lum = 0.2126 * channel((n >> 16) & 255)
+        + 0.7152 * channel((n >> 8) & 255)
+        + 0.0722 * channel(n & 255);
+    return lum > 0.3 ? '#14100A' : '#FFFFFF';
 }
 
 // Плашка не должна занимать больше ~45% высоты экрана — иначе закрывает карту.
@@ -400,13 +417,18 @@ function fitCmdBanner() {
     }
 }
 
-// point: { cmd, comm }
+// point: { cmd, comm, hex }
 function showCmdBanner(point) {
     if (!cmdBannerEnabled || !point) return;
     const banner = $('cmdBanner');
     const cmdEl = $('cmdBannerCmd');
     const commEl = $('cmdBannerComm');
+    const pulseEl = $('visualPulse');
     if (!banner || !cmdEl || !commEl) return;
+    const color = /^#[0-9a-f]{6}$/i.test(String(point.hex || '')) ? point.hex : '#FFB300';
+    banner.style.setProperty('--cmdBannerColor', color);
+    banner.style.setProperty('--cmdBannerText', bannerTextColor(color));
+    if (pulseEl) pulseEl.style.setProperty('--pulseColor', color);
     cmdEl.textContent = point.cmd || '';
     const comment = String(point.comm || '').trim();
     commEl.textContent = comment;

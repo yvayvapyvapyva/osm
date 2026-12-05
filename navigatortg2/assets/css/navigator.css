@@ -359,7 +359,7 @@ button, input, select, textarea {
 }
 
 #locateBtn {
-    top: calc(100px + env(safe-area-inset-top));
+    top: calc(100px + var(--cmdBannerShiftNav, 0px) + env(safe-area-inset-top));
     right: 12px;
     border-radius: var(--radius-card);
 }
@@ -411,8 +411,8 @@ button, input, select, textarea {
 #topCenterControls {
     position: absolute;
     top: calc(72px + env(safe-area-inset-top));
-    left: 50%;
-    transform: translateX(-50%);
+    left: 0;
+    right: 0;
     z-index: 9005;
     display: flex;
     flex-direction: column;
@@ -422,20 +422,20 @@ button, input, select, textarea {
 }
 
 /* ---------- Крупный баннер команды (для глухих и слабослышащих) ---------- */
-/* Сплошная янтарная плашка, а не тёмная карточка: на расстоянии в метр её
-   видно боковым зрением, а контраст с чёрным текстом максимальный. */
+/* Плашка во всю ширину экрана, в цвете точки: издалека видно, к какому
+   манёвру относится команда, а цвет периметра совпадает с плашкой. */
 .cmd-banner {
-    max-width: min(94vw, 640px);
+    width: 100%;
     box-sizing: border-box;
     padding: 10px 16px 12px;
-    border-radius: 18px;
-    background: #FFB300;
-    color: #14100A;
-    border: 3px solid #6B4A00;
-    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+    border-radius: 0 0 18px 18px;
+    background: var(--cmdBannerColor, #FFB300);
+    color: var(--cmdBannerText, #14100A);
+    border-bottom: 3px solid rgba(0, 0, 0, 0.28);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
     text-align: center;
     pointer-events: none;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 .cmd-banner.hidden {
@@ -456,50 +456,58 @@ button, input, select, textarea {
     font-size: clamp(16px, 5.2vw, 24px);
     line-height: 1.22;
     font-weight: 700;
-    color: #2C2109;
+    color: inherit;
+    opacity: 0.82;
     word-break: normal;
     overflow-wrap: break-word;
 }
 
 .cmd-banner.is-pulsing {
-    animation: cmdBannerPulse 2s ease-out 1;
+    animation: cmdBannerPulse 2.5s ease-out 1;
 }
 
-/* Три мягких импульса за 2 с (~1,8 Гц) — в пределах безопасных 3 Гц. */
+/* Пять импульсов за 2,5 с (~2 Гц) — в пределах безопасных 3 Гц. Яркость
+   анимируется фильтром, поэтому подходит любой цвет точки. */
 @keyframes cmdBannerPulse {
-    0%   { background: #FFB300; }
-    10%  { background: #FFF3C4; }
-    24%  { background: #FFB300; }
-    38%  { background: #FFF3C4; }
-    52%  { background: #FFB300; }
-    66%  { background: #FFF3C4; }
-    82%  { background: #FFB300; }
-    100% { background: #FFB300; }
+    0%   { filter: brightness(1); }
+    6%   { filter: brightness(1.55); }
+    16%  { filter: brightness(1); }
+    26%  { filter: brightness(1.55); }
+    36%  { filter: brightness(1); }
+    46%  { filter: brightness(1.55); }
+    56%  { filter: brightness(1); }
+    66%  { filter: brightness(1.55); }
+    76%  { filter: brightness(1); }
+    86%  { filter: brightness(1.55); }
+    100% { filter: brightness(1); }
 }
 
-/* Периметр экрана: центр прозрачный, свечение идёт от краёв — это ловит
-   боковое зрение, даже когда взгляд на дороге. */
+/* Периметр экрана: центр прозрачный, свечение идёт от краёв в цвете точки —
+   это ловит боковое зрение, даже когда взгляд на дороге. */
 .visual-pulse {
     position: fixed;
     inset: 0;
     z-index: 11000;
     pointer-events: none;
     opacity: 0;
-    box-shadow: inset 0 0 90px 30px rgba(255, 179, 0, 0.65);
+    box-shadow: inset 0 0 90px 30px var(--pulseColor, #FFB300);
 }
 
 .visual-pulse.is-pulsing {
-    animation: visualPulse 2s ease-out 1;
+    animation: visualPulse 2.5s ease-out 1;
 }
 
 @keyframes visualPulse {
     0%   { opacity: 0; }
-    8%   { opacity: 1; }
-    22%  { opacity: 0; }
-    41%  { opacity: 1; }
-    55%  { opacity: 0; }
-    74%  { opacity: 1; }
-    88%  { opacity: 0; }
+    6%   { opacity: 0.7; }
+    16%  { opacity: 0; }
+    26%  { opacity: 0.7; }
+    36%  { opacity: 0; }
+    46%  { opacity: 0.7; }
+    56%  { opacity: 0; }
+    66%  { opacity: 0.7; }
+    76%  { opacity: 0; }
+    86%  { opacity: 0.7; }
     100% { opacity: 0; }
 }
 
@@ -2423,7 +2431,7 @@ html.tg-fullscreen .top-nav {
     padding-top: max(10px, env(safe-area-inset-top, 0px), var(--tg-safe-top));
 }
 html.tg-fullscreen #locateBtn {
-    top: calc(100px + max(env(safe-area-inset-top, 0px), var(--tg-safe-top)));
+    top: calc(100px + var(--cmdBannerShiftNav, 0px) + max(env(safe-area-inset-top, 0px), var(--tg-safe-top)));
 }
 html.tg-fullscreen #telemetryPanel {
     top: calc(165px + var(--cmdBannerShift, 0px) + max(env(safe-area-inset-top, 0px), var(--tg-safe-top)));
