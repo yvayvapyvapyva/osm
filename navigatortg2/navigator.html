@@ -356,6 +356,8 @@ function applyCmdBannerConfig() {
     const toggle = $('cmdBannerToggle');
     cmdBannerEnabled = !!(toggle && toggle.checked);
     try { localStorage.setItem(CMD_BANNER_KEY, cmdBannerEnabled ? '1' : '0'); } catch (e) {}
+    // Перерисовываем HUD: в этом режиме скрывается строка предыдущей команды.
+    if (APP.navPoints && APP.navPoints.length) updateHud();
     if (!cmdBannerEnabled) {
         hideCmdBanner();
         return;
@@ -2020,9 +2022,10 @@ function updateHud() {
     $('commentText').style.display = hasComm && APP._commentEnabled ? 'block' : 'none';
     $('commentText').style.opacity = (t.comm && NavigatorTTS.has(t.comm, 'comment')) ? '1' : '0.35';
 
-    // Панель предыдущей команды — та же вёрстка над основной, полупрозрачная
+    // Панель предыдущей команды — та же вёрстка над основной, полупрозрачная.
+    // В режиме крупного баннера она дублирует озвученную команду, поэтому скрыта.
     const prevHeader = $('hudPrevHeader');
-    const prev = idx > 0 ? APP.navPoints[idx - 1] : null;
+    const prev = (idx > 0 && !cmdBannerEnabled) ? APP.navPoints[idx - 1] : null;
     if (prevHeader) {
         if (!prev) {
             prevHeader.style.display = 'none';
