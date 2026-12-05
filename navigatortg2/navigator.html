@@ -352,10 +352,63 @@ function syncCmdBannerToggle() {
     if (toggle) toggle.checked = cmdBannerEnabled;
 }
 
+/* Сила пульсации: 50–150 % от базовой. Управляет яркостью плашки,
+   толщиной белой окантовки и размером свечения по периметру. */
+const CMD_BANNER_STRENGTH_KEY = 'osm_cmd_banner_strength_v1';
+let cmdBannerStrength = 100;
+try {
+    const savedRaw = localStorage.getItem(CMD_BANNER_STRENGTH_KEY);
+    const savedStrength = (savedRaw === null || savedRaw === '') ? NaN : Number(savedRaw);
+    if (Number.isFinite(savedStrength)) {
+        cmdBannerStrength = Math.min(150, Math.max(50, savedStrength));
+    }
+} catch (e) {}
+let cmdBannerPreviewTimer = null;
+
+function applyCmdBannerStrength(withPreview = true) {
+    const slider = $('cmdBannerStrength');
+    const sliderValue = slider ? Number(slider.value) : NaN;
+    if (Number.isFinite(sliderValue)) cmdBannerStrength = sliderValue;
+    cmdBannerStrength = Math.min(150, Math.max(50, cmdBannerStrength));
+
+    const f = cmdBannerStrength / 100;
+    const style = document.documentElement.style;
+    style.setProperty('--pulse-peak', Math.min(1, 0.32 + 0.56 * f).toFixed(3));
+    style.setProperty('--banner-peak', (0.85 + 0.7 * f).toFixed(3));
+    style.setProperty('--ring-peak', Math.min(1, 0.6 + 0.35 * f).toFixed(3));
+    style.setProperty('--pulse-line', (0.5 + 2.5 * f).toFixed(2) + 'px');
+    style.setProperty('--pulse-blur', Math.round(40 * f) + 'px');
+    style.setProperty('--pulse-spread-1', Math.round(12 * f) + 'px');
+    style.setProperty('--pulse-halo', Math.round(130 * f) + 'px');
+    style.setProperty('--pulse-spread-2', Math.round(50 * f) + 'px');
+    style.setProperty('--ring-width', (5 * f).toFixed(2) + 'px');
+
+    const val = $('cmdBannerStrengthVal');
+    if (val) val.textContent = cmdBannerStrength + '%';
+    try { localStorage.setItem(CMD_BANNER_STRENGTH_KEY, String(cmdBannerStrength)); } catch (e) {}
+
+    if (!withPreview) return;
+    // Предпросмотр с задержкой: ползунок сыплет input'ами.
+    window.clearTimeout(cmdBannerPreviewTimer);
+    cmdBannerPreviewTimer = window.setTimeout(() => {
+        const banner = $('cmdBanner');
+        if (!cmdBannerEnabled || !banner || banner.classList.contains('hidden')) return;
+        pulseCmdBanner();
+    }, 250);
+}
+
+function syncCmdBannerStrengthRow() {
+    const row = $('cmdBannerStrengthRow');
+    if (row) row.style.display = cmdBannerEnabled ? '' : 'none';
+    const slider = $('cmdBannerStrength');
+    if (slider) slider.value = String(cmdBannerStrength);
+}
+
 function applyCmdBannerConfig() {
     const toggle = $('cmdBannerToggle');
     cmdBannerEnabled = !!(toggle && toggle.checked);
     try { localStorage.setItem(CMD_BANNER_KEY, cmdBannerEnabled ? '1' : '0'); } catch (e) {}
+    syncCmdBannerStrengthRow();
     // Перерисовываем HUD: в этом режиме скрывается строка предыдущей команды.
     if (APP.navPoints && APP.navPoints.length) updateHud();
     if (!cmdBannerEnabled) {
@@ -2570,6 +2623,8 @@ function closeInstruction() {
 document.addEventListener('DOMContentLoaded', () => {
     applyThemePreference(loadThemePreference(), false);
     syncCmdBannerToggle();
+    syncCmdBannerStrengthRow();
+    applyCmdBannerStrength(false);
     syncCmdBannerHeight();
     setTimeout(startWakeLock, 500);
 });
@@ -3001,6 +3056,15 @@ if (typeof maplibregl === 'undefined') {
                             <span class="toggle-slider"></span>
                         </label>
                         <span class="label">Крупный баннер команды</span>
+                    </div>
+                </div>
+                <div class="trigger-setting-row" id="cmdBannerStrengthRow" style="display:none">
+                    <div class="trigger-setting-header">
+                        <span class="label">Сила пульсации</span>
+                        <span class="value" id="cmdBannerStrengthVal">100%</span>
+                    </div>
+                    <div>
+                        <input type="range" id="cmdBannerStrength" min="50" max="150" step="5" value="100" oninput="applyCmdBannerStrength()">
                     </div>
                 </div>
                 <div class="trigger-desc">Показывает озвученную команду крупным баннером сверху с пульсацией по всему экрану.</div>
