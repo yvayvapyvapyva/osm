@@ -141,7 +141,6 @@
 <div id="topCenterControls">
     <div id="cmdBanner" class="cmd-banner hidden" role="status" aria-live="polite">
         <div id="cmdBannerCmd" class="cmd-banner-cmd"></div>
-        <div id="cmdBannerComm" class="cmd-banner-comm"></div>
     </div>
     <div id="routeNameDisplay"></div>
 </div>
@@ -340,10 +339,10 @@ const APP = {
 
 const $ = id => document.getElementById(id);
 
-/* ---------- Крупный баннер команды (для глухих и слабослышащих) ---------- */
-// Баннер показывает озвученную команду и комментарий, пока не прозвучит
-// следующая. Пульсация — по всей плашке и по периметру экрана: он виден
-// боковым зрением, если телефон закреплён в метре от водителя.
+/* ---------- Крупный баннер команды (для глухих) ---------- */
+// Баннер показывает озвученную команду, пока не прозвучит следующая.
+// Пульсация — по всей плашке и по периметру экрана: он виден боковым
+// зрением, если телефон закреплён в метре от водителя.
 const CMD_BANNER_KEY = 'osm_cmd_banner_v1';
 let cmdBannerEnabled = false;
 try { cmdBannerEnabled = localStorage.getItem(CMD_BANNER_KEY) === '1'; } catch (e) {}
@@ -417,22 +416,18 @@ function fitCmdBanner() {
     }
 }
 
-// point: { cmd, comm, hex }
+// point: { cmd, hex }
 function showCmdBanner(point) {
     if (!cmdBannerEnabled || !point) return;
     const banner = $('cmdBanner');
     const cmdEl = $('cmdBannerCmd');
-    const commEl = $('cmdBannerComm');
     const pulseEl = $('visualPulse');
-    if (!banner || !cmdEl || !commEl) return;
+    if (!banner || !cmdEl) return;
     const color = /^#[0-9a-f]{6}$/i.test(String(point.hex || '')) ? point.hex : '#FFB300';
     banner.style.setProperty('--cmdBannerColor', color);
     banner.style.setProperty('--cmdBannerText', bannerTextColor(color));
     if (pulseEl) pulseEl.style.setProperty('--pulseColor', color);
     cmdEl.textContent = point.cmd || '';
-    const comment = String(point.comm || '').trim();
-    commEl.textContent = comment;
-    commEl.style.display = comment ? '' : 'none';
     banner.classList.remove('hidden');
     fitCmdBanner();
     pulseCmdBanner();
@@ -2340,7 +2335,7 @@ function navCheckTriggers() {
             updatePointsListActive();
         } else {
             showToast('Маршрут завершён!', 'success');
-            showCmdBanner({ cmd: 'Маршрут завершён', comm: '' });
+            showCmdBanner({ cmd: 'Маршрут завершён' });
             updateHud();
         }
     }
@@ -2942,20 +2937,6 @@ if (typeof maplibregl === 'undefined') {
             </div>
 
             <div class="settings-group">
-                <div class="settings-label">Доступность</div>
-                <div class="trigger-setting-row">
-                    <div class="trigger-setting-header">
-                        <label class="toggle-switch">
-                            <input type="checkbox" class="toggle-input" id="cmdBannerToggle" onchange="applyCmdBannerConfig()">
-                            <span class="toggle-slider"></span>
-                        </label>
-                        <span class="label">Крупный баннер команды</span>
-                    </div>
-                </div>
-                <div class="trigger-desc">Показывает озвученную команду и комментарий крупным баннером сверху с пульсацией по всему экрану. Для глухих и слабослышащих.</div>
-            </div>
-
-            <div class="settings-group">
                 <div class="settings-label">Оформление</div>
                 <div class="trigger-setting-row">
                     <div class="trigger-setting-header">
@@ -2997,7 +2978,18 @@ if (typeof maplibregl === 'undefined') {
                         </label>
                         <span class="label">Включить отображение и озвучивание</span>
                     </div>
+            <div class="settings-group">
+                <div class="settings-label">Для глухих</div>
+                <div class="trigger-setting-row">
+                    <div class="trigger-setting-header">
+                        <label class="toggle-switch">
+                            <input type="checkbox" class="toggle-input" id="cmdBannerToggle" onchange="applyCmdBannerConfig()">
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <span class="label">Крупный баннер команды</span>
+                    </div>
                 </div>
+                <div class="trigger-desc">Показывает озвученную команду крупным баннером сверху с пульсацией по всему экрану.</div>
             </div>
 
         </div>
