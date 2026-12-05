@@ -423,12 +423,10 @@ function showCmdBanner(point) {
     if (!cmdBannerEnabled || !point) return;
     const banner = $('cmdBanner');
     const cmdEl = $('cmdBannerCmd');
-    const pulseEl = $('visualPulse');
     if (!banner || !cmdEl) return;
     const color = /^#[0-9a-f]{6}$/i.test(String(point.hex || '')) ? point.hex : '#FFB300';
     banner.style.setProperty('--cmdBannerColor', color);
     banner.style.setProperty('--cmdBannerText', bannerTextColor(color));
-    if (pulseEl) pulseEl.style.setProperty('--pulseColor', color);
     cmdEl.textContent = point.cmd || '';
     banner.classList.remove('hidden');
     fitCmdBanner();
@@ -2981,8 +2979,11 @@ if (typeof maplibregl === 'undefined') {
                         </label>
                         <span class="label">Включить отображение и озвучивание</span>
                     </div>
+                </div>
+            </div>
+
             <div class="settings-group">
-                <div class="settings-label">Для глухих</div>
+                <div class="settings-label">Для глухих и слабослышащих</div>
                 <div class="trigger-setting-row">
                     <div class="trigger-setting-header">
                         <label class="toggle-switch">
