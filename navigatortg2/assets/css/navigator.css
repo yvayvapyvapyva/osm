@@ -480,7 +480,11 @@ button, input, select, textarea {
     z-index: 11000;
     pointer-events: none;
     opacity: 0;
-    box-shadow: inset 0 0 90px 30px #FFFFFF;
+    /* Три слоя: чёткая кромка, плотное свечение и широкий ореол. */
+    box-shadow:
+        inset 0 0 0 3px #FFFFFF,
+        inset 0 0 40px 12px #FFFFFF,
+        inset 0 0 130px 50px #FFFFFF;
 }
 
 .visual-pulse.is-pulsing {
@@ -489,15 +493,15 @@ button, input, select, textarea {
 
 @keyframes visualPulse {
     0%   { opacity: 0; }
-    6%   { opacity: 0.7; }
+    6%   { opacity: 0.88; }
     16%  { opacity: 0; }
-    26%  { opacity: 0.7; }
+    26%  { opacity: 0.88; }
     36%  { opacity: 0; }
-    46%  { opacity: 0.7; }
+    46%  { opacity: 0.88; }
     56%  { opacity: 0; }
-    66%  { opacity: 0.7; }
+    66%  { opacity: 0.88; }
     76%  { opacity: 0; }
-    86%  { opacity: 0.7; }
+    86%  { opacity: 0.88; }
     100% { opacity: 0; }
 }
 
