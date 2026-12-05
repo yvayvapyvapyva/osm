@@ -425,6 +425,7 @@ button, input, select, textarea {
 /* Плашка во всю ширину экрана, в цвете точки: издалека видно, к какому
    манёвру относится команда, а цвет периметра совпадает с плашкой. */
 .cmd-banner {
+    position: relative;
     width: 100%;
     box-sizing: border-box;
     padding: 10px 16px 12px;
@@ -436,6 +437,20 @@ button, input, select, textarea {
     text-align: center;
     pointer-events: none;
     overflow-wrap: break-word;
+}
+
+/* Белая окантовка внутри плашки: вспыхивает синхронно с рамкой экрана. */
+.cmd-banner::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 0 5px #FFFFFF;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.cmd-banner.is-pulsing::after {
+    animation: cmdBannerRing 2.5s ease-out 1;
 }
 
 .cmd-banner.hidden {
@@ -469,6 +484,21 @@ button, input, select, textarea {
     76%  { filter: brightness(1); }
     86%  { filter: brightness(1.55); }
     100% { filter: brightness(1); }
+}
+
+/* Белая окантовка плашки — те же пять импульсов, что у рамки экрана. */
+@keyframes cmdBannerRing {
+    0%   { opacity: 0; }
+    6%   { opacity: 0.95; }
+    16%  { opacity: 0; }
+    26%  { opacity: 0.95; }
+    36%  { opacity: 0; }
+    46%  { opacity: 0.95; }
+    56%  { opacity: 0; }
+    66%  { opacity: 0.95; }
+    76%  { opacity: 0; }
+    86%  { opacity: 0.95; }
+    100% { opacity: 0; }
 }
 
 /* Периметр экрана: центр прозрачный, белое свечение идёт от краёв — это
@@ -507,6 +537,7 @@ button, input, select, textarea {
 
 @media (prefers-reduced-motion: reduce) {
     .cmd-banner.is-pulsing,
+    .cmd-banner.is-pulsing::after,
     .visual-pulse.is-pulsing {
         animation: none;
     }
