@@ -372,15 +372,16 @@ function applyCmdBannerStrength(withPreview = true) {
     cmdBannerStrength = Math.min(200, Math.max(50, cmdBannerStrength));
 
     const f = cmdBannerStrength / 100;
+    const extra = Math.max(0, f - 1); // выше 100 % свечение растёт быстрее
     const style = document.documentElement.style;
     style.setProperty('--pulse-peak', Math.min(1, 0.32 + 0.56 * f).toFixed(3));
     style.setProperty('--banner-peak', Math.min(2, 1.1 + 0.45 * f).toFixed(3));
     style.setProperty('--ring-peak', Math.min(1, 0.6 + 0.35 * f).toFixed(3));
     style.setProperty('--pulse-line', Math.min(7, 4 * f - 1).toFixed(2) + 'px');
-    style.setProperty('--pulse-blur', Math.round(40 * f) + 'px');
-    style.setProperty('--pulse-spread-1', Math.round(12 * f) + 'px');
-    style.setProperty('--pulse-halo', Math.round(Math.min(220, 40 + 90 * f)) + 'px');
-    style.setProperty('--pulse-spread-2', Math.round(Math.min(85, 15 + 35 * f)) + 'px');
+    style.setProperty('--pulse-blur', Math.round(Math.min(120, 40 * f + 40 * extra)) + 'px');
+    style.setProperty('--pulse-spread-1', Math.round(Math.min(40, 12 * f + 16 * extra)) + 'px');
+    style.setProperty('--pulse-halo', Math.round(Math.min(300, 40 + 90 * f + 80 * extra)) + 'px');
+    style.setProperty('--pulse-spread-2', Math.round(Math.min(130, 15 + 35 * f + 45 * extra)) + 'px');
     style.setProperty('--ring-width', Math.min(7, 3 + 2 * f).toFixed(2) + 'px');
 
     const val = $('cmdBannerStrengthVal');
