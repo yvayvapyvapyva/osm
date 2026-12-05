@@ -435,7 +435,9 @@ button, input, select, textarea {
     border-bottom: 3px solid rgba(0, 0, 0, 0.28);
     box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
     text-align: center;
-    pointer-events: none;
+    pointer-events: auto;
+    cursor: pointer;
+    touch-action: manipulation;
     overflow-wrap: break-word;
 }
 

@@ -447,6 +447,16 @@ window.addEventListener('resize', () => {
     syncCmdBannerHeight();
 });
 
+// Тап по плашке повторяет вспышки — как при срабатывании точки.
+(function bindCmdBannerTap() {
+    const banner = $('cmdBanner');
+    if (!banner) return;
+    banner.addEventListener('click', () => {
+        if (!cmdBannerEnabled || banner.classList.contains('hidden')) return;
+        pulseCmdBanner();
+    });
+})();
+
 const NAV_PLAY_ICONS = {
     play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
     pause: '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>'
