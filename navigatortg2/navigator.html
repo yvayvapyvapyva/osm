@@ -360,7 +360,7 @@ try {
     const savedRaw = localStorage.getItem(CMD_BANNER_STRENGTH_KEY);
     const savedStrength = (savedRaw === null || savedRaw === '') ? NaN : Number(savedRaw);
     if (Number.isFinite(savedStrength)) {
-        cmdBannerStrength = Math.min(150, Math.max(50, savedStrength));
+        cmdBannerStrength = Math.min(200, Math.max(50, savedStrength));
     }
 } catch (e) {}
 let cmdBannerPreviewTimer = null;
@@ -369,19 +369,19 @@ function applyCmdBannerStrength(withPreview = true) {
     const slider = $('cmdBannerStrength');
     const sliderValue = slider ? Number(slider.value) : NaN;
     if (Number.isFinite(sliderValue)) cmdBannerStrength = sliderValue;
-    cmdBannerStrength = Math.min(150, Math.max(50, cmdBannerStrength));
+    cmdBannerStrength = Math.min(200, Math.max(50, cmdBannerStrength));
 
     const f = cmdBannerStrength / 100;
     const style = document.documentElement.style;
     style.setProperty('--pulse-peak', Math.min(1, 0.32 + 0.56 * f).toFixed(3));
-    style.setProperty('--banner-peak', (0.85 + 0.7 * f).toFixed(3));
+    style.setProperty('--banner-peak', Math.min(2, 1.1 + 0.45 * f).toFixed(3));
     style.setProperty('--ring-peak', Math.min(1, 0.6 + 0.35 * f).toFixed(3));
-    style.setProperty('--pulse-line', (0.5 + 2.5 * f).toFixed(2) + 'px');
+    style.setProperty('--pulse-line', Math.min(7, 4 * f - 1).toFixed(2) + 'px');
     style.setProperty('--pulse-blur', Math.round(40 * f) + 'px');
     style.setProperty('--pulse-spread-1', Math.round(12 * f) + 'px');
-    style.setProperty('--pulse-halo', Math.round(130 * f) + 'px');
-    style.setProperty('--pulse-spread-2', Math.round(50 * f) + 'px');
-    style.setProperty('--ring-width', (5 * f).toFixed(2) + 'px');
+    style.setProperty('--pulse-halo', Math.round(Math.min(220, 40 + 90 * f)) + 'px');
+    style.setProperty('--pulse-spread-2', Math.round(Math.min(85, 15 + 35 * f)) + 'px');
+    style.setProperty('--ring-width', Math.min(7, 3 + 2 * f).toFixed(2) + 'px');
 
     const val = $('cmdBannerStrengthVal');
     if (val) val.textContent = cmdBannerStrength + '%';
@@ -3064,7 +3064,7 @@ if (typeof maplibregl === 'undefined') {
                         <span class="value" id="cmdBannerStrengthVal">100%</span>
                     </div>
                     <div>
-                        <input type="range" id="cmdBannerStrength" min="50" max="150" step="5" value="100" oninput="applyCmdBannerStrength()">
+                        <input type="range" id="cmdBannerStrength" min="50" max="200" step="5" value="100" oninput="applyCmdBannerStrength()">
                     </div>
                 </div>
                 <div class="trigger-desc">Показывает озвученную команду крупным баннером сверху с пульсацией по всему экрану.</div>
