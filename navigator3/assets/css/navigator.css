@@ -357,7 +357,7 @@ button, input, select, textarea {
 }
 
 #locateBtn {
-    top: calc(100px + env(safe-area-inset-top));
+    top: calc(100px + var(--cmdBannerShiftNav, 0px) + env(safe-area-inset-top));
     right: 12px;
     border-radius: var(--radius-card);
 }
@@ -409,21 +409,163 @@ button, input, select, textarea {
 #topCenterControls {
     position: absolute;
     top: calc(72px + env(safe-area-inset-top));
-    left: 50%;
-    transform: translateX(-50%);
+    left: 0;
+    right: 0;
     z-index: 9005;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 10px;
+    pointer-events: none;
 }
+/* ---------- Крупный баннер команды (для глухих и слабослышащих) ---------- */
+/* Плашка во всю ширину экрана, в цвете точки: издалека видно, к какому
+   манёвру относится команда, а цвет периметра совпадает с плашкой. */
+.cmd-banner {
+    position: relative;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 16px 12px;
+    border-radius: 0;
+    background: var(--cmdBannerColor, #FFB300);
+    color: var(--cmdBannerText, #14100A);
+    border-bottom: 3px solid rgba(0, 0, 0, 0.28);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+    text-align: center;
+    pointer-events: auto;
+    cursor: pointer;
+    touch-action: manipulation;
+    overflow-wrap: break-word;
+}
+
+/* Белая окантовка внутри плашки: вспыхивает синхронно с рамкой экрана. */
+.cmd-banner::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 0 var(--ring-width, 5px) #FFFFFF;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.cmd-banner.is-pulsing::after {
+    animation: cmdBannerRing 3s ease-out 1;
+}
+
+.cmd-banner.hidden {
+    display: none;
+}
+
+.cmd-banner-cmd {
+    font-size: clamp(28px, 11vw, 52px);
+    line-height: 1.06;
+    font-weight: 900;
+    letter-spacing: -0.01em;
+    word-break: normal;
+    overflow-wrap: break-word;
+}
+
+.cmd-banner.is-pulsing {
+    animation: cmdBannerPulse 3s ease-out 1;
+}
+
+/* Семь импульсов за 3 с (~2,3 Гц) — в пределах безопасных 3 Гц. Яркость
+   анимируется фильтром, поэтому подходит любой цвет точки. */
+@keyframes cmdBannerPulse {
+    0%     { filter: brightness(1); }
+    4%     { filter: brightness(var(--banner-peak, 1.55)); }
+    9%     { filter: brightness(1); }
+    18.28% { filter: brightness(var(--banner-peak, 1.55)); }
+    23.28% { filter: brightness(1); }
+    32.57% { filter: brightness(var(--banner-peak, 1.55)); }
+    37.57% { filter: brightness(1); }
+    46.85% { filter: brightness(var(--banner-peak, 1.55)); }
+    51.85% { filter: brightness(1); }
+    61.14% { filter: brightness(var(--banner-peak, 1.55)); }
+    66.14% { filter: brightness(1); }
+    75.42% { filter: brightness(var(--banner-peak, 1.55)); }
+    80.42% { filter: brightness(1); }
+    89.71% { filter: brightness(var(--banner-peak, 1.55)); }
+    94.71% { filter: brightness(1); }
+    100%   { filter: brightness(1); }
+}
+
+/* Белая окантовка плашки — те же семь импульсов, что у рамки экрана. */
+@keyframes cmdBannerRing {
+    0%     { opacity: 0; }
+    4%     { opacity: var(--ring-peak, 0.95); }
+    9%     { opacity: 0; }
+    18.28% { opacity: var(--ring-peak, 0.95); }
+    23.28% { opacity: 0; }
+    32.57% { opacity: var(--ring-peak, 0.95); }
+    37.57% { opacity: 0; }
+    46.85% { opacity: var(--ring-peak, 0.95); }
+    51.85% { opacity: 0; }
+    61.14% { opacity: var(--ring-peak, 0.95); }
+    66.14% { opacity: 0; }
+    75.42% { opacity: var(--ring-peak, 0.95); }
+    80.42% { opacity: 0; }
+    89.71% { opacity: var(--ring-peak, 0.95); }
+    94.71% { opacity: 0; }
+    100%   { opacity: 0; }
+}
+
+/* Периметр экрана: центр прозрачный, белое свечение идёт от краёв — это
+   ловит боковое зрение, даже когда взгляд на дороге. Белый выбран для
+   максимального контраста с картой любого цвета. */
+.visual-pulse {
+    position: fixed;
+    inset: 0;
+    z-index: 11000;
+    pointer-events: none;
+    opacity: 0;
+    /* Три слоя: чёткая кромка, плотное свечение и широкий ореол.
+       Размеры управляются ползунком силы пульсации. */
+    box-shadow:
+        inset 0 0 0 var(--pulse-line, 3px) #FFFFFF,
+        inset 0 0 var(--pulse-blur, 40px) var(--pulse-spread-1, 12px) #FFFFFF,
+        inset 0 0 var(--pulse-halo, 130px) var(--pulse-spread-2, 50px) #FFFFFF;
+}
+
+.visual-pulse.is-pulsing {
+    animation: visualPulse 3s ease-out 1;
+}
+
+@keyframes visualPulse {
+    0%     { opacity: 0; }
+    4%     { opacity: var(--pulse-peak, 0.88); }
+    9%     { opacity: 0; }
+    18.28% { opacity: var(--pulse-peak, 0.88); }
+    23.28% { opacity: 0; }
+    32.57% { opacity: var(--pulse-peak, 0.88); }
+    37.57% { opacity: 0; }
+    46.85% { opacity: var(--pulse-peak, 0.88); }
+    51.85% { opacity: 0; }
+    61.14% { opacity: var(--pulse-peak, 0.88); }
+    66.14% { opacity: 0; }
+    75.42% { opacity: var(--pulse-peak, 0.88); }
+    80.42% { opacity: 0; }
+    89.71% { opacity: var(--pulse-peak, 0.88); }
+    94.71% { opacity: 0; }
+    100%   { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cmd-banner.is-pulsing,
+    .cmd-banner.is-pulsing::after,
+    .visual-pulse.is-pulsing {
+        animation: none;
+    }
+}
+
+
 
 /* ============================================
    Панель телеметрии (спидометр)
    ============================================ */
 #telemetryPanel {
     position: fixed;
-    top: calc(165px + env(safe-area-inset-top));
+    top: calc(165px + var(--cmdBannerShift, 0px) + env(safe-area-inset-top));
     right: 12px;
     z-index: 9005;
     border-radius: var(--radius-card);

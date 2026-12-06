@@ -118,7 +118,12 @@
 <div id="telemetryPanel" aria-label="Спидометр. Удерживайте для перехода в редактор" title="Удерживайте для перехода в редактор">
     <div class="tel-item"><span class="tel-label">КМ/Ч</span><span class="tel-value" id="telSpeed">0</span></div>
 </div>
-<div id="topCenterControls"><div id="routeNameDisplay"></div></div>
+<div id="topCenterControls">
+    <div id="cmdBanner" class="cmd-banner hidden" role="status" aria-live="polite">
+        <div id="cmdBannerCmd" class="cmd-banner-cmd"></div>
+    </div>
+    <div id="routeNameDisplay"></div>
+</div>
 
 <div id="hud">
     <div class="hud-card">
@@ -152,6 +157,7 @@
 </div>
 
 <div id="toast"></div>
+<div id="visualPulse" class="visual-pulse" aria-hidden="true"></div>
 
 <script src="assets/js/tts-client.js"></script>
 <script src="assets/js/maplibre-gl.js?v=4.7.1"></script>
@@ -295,6 +301,180 @@ const APP = {
 };
 
 const $ = id => document.getElementById(id);
+
+/* ---------- Крупный баннер команды (для глухих) ---------- */
+// Баннер показывает озвученную команду, пока не прозвучит следующая.
+// Пульсация — по всей плашке и по периметру экрана: он виден боковым
+// зрением, если телефон закреплён в метре от водителя.
+const CMD_BANNER_KEY = 'osm_cmd_banner_v1';
+let cmdBannerEnabled = false;
+try { cmdBannerEnabled = localStorage.getItem(CMD_BANNER_KEY) === '1'; } catch (e) {}
+
+function syncCmdBannerToggle() {
+    const toggle = $('cmdBannerToggle');
+    if (toggle) toggle.checked = cmdBannerEnabled;
+}
+
+/* Сила пульсации: 50–150 % от базовой. Управляет яркостью плашки,
+   толщиной белой окантовки и размером свечения по периметру. */
+const CMD_BANNER_STRENGTH_KEY = 'osm_cmd_banner_strength_v1';
+let cmdBannerStrength = 100;
+try {
+    const savedRaw = localStorage.getItem(CMD_BANNER_STRENGTH_KEY);
+    const savedStrength = (savedRaw === null || savedRaw === '') ? NaN : Number(savedRaw);
+    if (Number.isFinite(savedStrength)) {
+        cmdBannerStrength = Math.min(200, Math.max(50, savedStrength));
+    }
+} catch (e) {}
+let cmdBannerPreviewTimer = null;
+
+function applyCmdBannerStrength(withPreview = true) {
+    const slider = $('cmdBannerStrength');
+    const sliderValue = slider ? Number(slider.value) : NaN;
+    if (Number.isFinite(sliderValue)) cmdBannerStrength = sliderValue;
+    cmdBannerStrength = Math.min(200, Math.max(50, cmdBannerStrength));
+
+    const f = cmdBannerStrength / 100;
+    const extra = Math.max(0, f - 1); // выше 100 % свечение растёт быстрее
+    const style = document.documentElement.style;
+    style.setProperty('--pulse-peak', Math.min(1, 0.32 + 0.56 * f).toFixed(3));
+    style.setProperty('--banner-peak', Math.min(2, 1.1 + 0.45 * f).toFixed(3));
+    style.setProperty('--ring-peak', Math.min(1, 0.6 + 0.35 * f).toFixed(3));
+    style.setProperty('--pulse-line', Math.min(7, 4 * f - 1).toFixed(2) + 'px');
+    style.setProperty('--pulse-blur', Math.round(Math.min(120, 40 * f + 40 * extra)) + 'px');
+    style.setProperty('--pulse-spread-1', Math.round(Math.min(40, 12 * f + 16 * extra)) + 'px');
+    style.setProperty('--pulse-halo', Math.round(Math.min(300, 40 + 90 * f + 80 * extra)) + 'px');
+    style.setProperty('--pulse-spread-2', Math.round(Math.min(130, 15 + 35 * f + 45 * extra)) + 'px');
+    style.setProperty('--ring-width', Math.min(7, 3 + 2 * f).toFixed(2) + 'px');
+
+    const val = $('cmdBannerStrengthVal');
+    if (val) val.textContent = cmdBannerStrength + '%';
+    try { localStorage.setItem(CMD_BANNER_STRENGTH_KEY, String(cmdBannerStrength)); } catch (e) {}
+
+    if (!withPreview) return;
+    // Предпросмотр с задержкой: ползунок сыплет input'ами.
+    window.clearTimeout(cmdBannerPreviewTimer);
+    cmdBannerPreviewTimer = window.setTimeout(() => {
+        const banner = $('cmdBanner');
+        if (!cmdBannerEnabled || !banner || banner.classList.contains('hidden')) return;
+        pulseCmdBanner();
+    }, 250);
+}
+
+function syncCmdBannerStrengthRow() {
+    const row = $('cmdBannerStrengthRow');
+    if (row) row.style.display = cmdBannerEnabled ? '' : 'none';
+    const slider = $('cmdBannerStrength');
+    if (slider) slider.value = String(cmdBannerStrength);
+}
+
+function applyCmdBannerConfig() {
+    const toggle = $('cmdBannerToggle');
+    cmdBannerEnabled = !!(toggle && toggle.checked);
+    try { localStorage.setItem(CMD_BANNER_KEY, cmdBannerEnabled ? '1' : '0'); } catch (e) {}
+    syncCmdBannerStrengthRow();
+    // Перерисовываем HUD: в этом режиме скрывается строка предыдущей команды.
+    if (APP.navPoints && APP.navPoints.length) updateHud();
+    if (!cmdBannerEnabled) {
+        hideCmdBanner();
+        return;
+    }
+    if (APP.navPoints && APP.navPoints[APP.navCurrentIndex]) {
+        showCmdBanner(APP.navPoints[APP.navCurrentIndex]);
+    }
+}
+
+// Спидометр справа и кнопка привязки не должны попадать под выросшую плашку:
+// сдвигаем их ровно на столько, насколько баннер опускается ниже их позиций.
+function syncCmdBannerHeight() {
+    const banner = $('cmdBanner');
+    let height = 0;
+    if (banner && !banner.classList.contains('hidden')) height = banner.offsetHeight;
+    const style = document.documentElement.style;
+    style.setProperty('--cmdBannerShift', Math.max(0, height - 25) + 'px');    // спидометр: top 165, ниже кнопки привязки
+    style.setProperty('--cmdBannerShiftNav', Math.max(0, height - 20) + 'px'); // привязка: top 100
+}
+
+function pulseCmdBanner() {
+    [$('cmdBanner'), $('visualPulse')].forEach((el) => {
+        if (!el) return;
+        el.classList.remove('is-pulsing');
+        void el.offsetWidth; // перезапуск CSS-анимации
+        el.classList.add('is-pulsing');
+    });
+}
+
+// Текст плашки — чёрный на светлых цветах точки и белый на тёмных.
+function bannerTextColor(hex) {
+    const match = /^#([0-9a-f]{6})$/i.exec(String(hex || ''));
+    if (!match) return '#14100A';
+    const n = parseInt(match[1], 16);
+    const channel = (v) => {
+        v /= 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    };
+    const lum = 0.2126 * channel((n >> 16) & 255)
+        + 0.7152 * channel((n >> 8) & 255)
+        + 0.0722 * channel(n & 255);
+    return lum > 0.3 ? '#14100A' : '#FFFFFF';
+}
+
+// Плашка не должна занимать больше ~45% высоты экрана — иначе закрывает карту.
+// Ширину ограничивает CSS (font-size в vw), поэтому здесь только высота.
+function fitCmdBanner() {
+    const banner = $('cmdBanner');
+    const cmdEl = $('cmdBannerCmd');
+    if (!banner || !cmdEl || banner.classList.contains('hidden')) return;
+    cmdEl.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(cmdEl).fontSize) || 40;
+    const maxHeight = Math.max(180, Math.round(window.innerHeight * 0.45));
+    let guard = 0;
+    while (banner.offsetHeight > maxHeight && size > 26 && guard++ < 30) {
+        size -= 2;
+        cmdEl.style.fontSize = size + 'px';
+    }
+}
+
+// point: { cmd, hex }
+function showCmdBanner(point) {
+    if (!cmdBannerEnabled || !point) return;
+    const banner = $('cmdBanner');
+    const cmdEl = $('cmdBannerCmd');
+    if (!banner || !cmdEl) return;
+    const color = /^#[0-9a-f]{6}$/i.test(String(point.hex || '')) ? point.hex : '#FFB300';
+    banner.style.setProperty('--cmdBannerColor', color);
+    banner.style.setProperty('--cmdBannerText', bannerTextColor(color));
+    cmdEl.textContent = point.cmd || '';
+    banner.classList.remove('hidden');
+    fitCmdBanner();
+    pulseCmdBanner();
+    syncCmdBannerHeight();
+}
+
+function hideCmdBanner() {
+    const banner = $('cmdBanner');
+    const cmdEl = $('cmdBannerCmd');
+    if (cmdEl) cmdEl.style.fontSize = '';
+    if (banner) banner.classList.add('hidden');
+    syncCmdBannerHeight();
+}
+
+window.addEventListener('resize', () => {
+    fitCmdBanner();
+    syncCmdBannerHeight();
+});
+
+// Тап по плашке повторяет вспышки — как при срабатывании точки.
+(function bindCmdBannerTap() {
+    const banner = $('cmdBanner');
+    if (!banner) return;
+    banner.addEventListener('click', () => {
+        if (!cmdBannerEnabled || banner.classList.contains('hidden')) return;
+        pulseCmdBanner();
+    });
+})();
+
+
 
 // ---------- Дорожные знаки из сцены PAD ----------
 const SIGNS_SOURCE_ID = 'nav-signs';
@@ -2165,6 +2345,7 @@ function clearRoute() {
     endSimulation();
     removeRouteObjects();
     clearSigns();
+    hideCmdBanner();
     APP.navPoints = [];
     APP.navCurrentIndex = 0;
     APP._routeTotalDistance = 0;
@@ -2325,9 +2506,10 @@ function updateHud() {
     $('commentText').style.display = hasComm && APP._commentEnabled ? 'block' : 'none';
     $('commentText').style.opacity = (t.comm && NavigatorTTS.has(t.comm, 'comment')) ? '1' : '0.35';
 
-    // Панель предыдущей команды — та же вёрстка над основной, полупрозрачная
+    // Панель предыдущей команды — та же вёрстка над основной, полупрозрачная.
+    // В режиме крупного баннера она дублирует озвученную команду, поэтому скрыта.
     const prevHeader = $('hudPrevHeader');
-    const prev = idx > 0 ? APP.navPoints[idx - 1] : null;
+    const prev = (idx > 0 && !cmdBannerEnabled) ? APP.navPoints[idx - 1] : null;
     if (prevHeader) {
         if (!prev) {
             prevHeader.style.display = 'none';
@@ -2576,6 +2758,7 @@ async function playComment(text) {
 
 function playPointAudio(point, onDone) {
     if (!point) { if (onDone) onDone(); return; }
+    showCmdBanner(point);
     let finished = false;
     const finish = () => { if (finished) return; finished = true; if (onDone) onDone(); };
 
@@ -2621,6 +2804,7 @@ function navCheckTriggers() {
 
     if (d <= APP.navConfig.TRIGGER_DIST && ad <= APP.navConfig.AZ_TOLERANCE) {
         const mySeq = ++APP._navSeq;
+        showCmdBanner(t);
         playCommand(t.cmd).then(() => {
             if (mySeq !== APP._navSeq) return;
             if (t.comm && t.comm.trim()) {
@@ -2638,6 +2822,7 @@ function navCheckTriggers() {
             updatePointsListActive();
         } else {
             showToast('Маршрут завершён!', 'success');
+            showCmdBanner({ cmd: 'Маршрут завершён' });
             updateHud();
         }
     }
@@ -2671,6 +2856,7 @@ function recordRouteView() {
 async function processRouteData(data) {
     if (!data || !Array.isArray(data)) throw new Error('Неверный формат данных: ожидается массив');
     if (data.length === 0) throw new Error('Маршрут пуст');
+    hideCmdBanner();
 
     const navPoints = data.map((d, i) => {
         const pts = d.pts || [];
@@ -2859,6 +3045,10 @@ function closeInstruction() {
 
 document.addEventListener('DOMContentLoaded', () => {
     applyThemePreference(loadThemePreference(), false);
+    syncCmdBannerToggle();
+    syncCmdBannerStrengthRow();
+    applyCmdBannerStrength(false);
+    syncCmdBannerHeight();
     setTimeout(startWakeLock, 500);
 });
 
@@ -3319,6 +3509,29 @@ if (typeof maplibregl === 'undefined') {
                         <span class="label">Включить отображение и озвучивание</span>
                     </div>
                 </div>
+            </div>
+
+            <div class="settings-group">
+                <div class="settings-label">Для глухих и слабослышащих</div>
+                <div class="trigger-setting-row">
+                    <div class="trigger-setting-header">
+                        <label class="toggle-switch">
+                            <input type="checkbox" class="toggle-input" id="cmdBannerToggle" onchange="applyCmdBannerConfig()">
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <span class="label">Крупный баннер команды</span>
+                    </div>
+                </div>
+                <div class="trigger-setting-row" id="cmdBannerStrengthRow" style="display:none">
+                    <div class="trigger-setting-header">
+                        <span class="label">Сила пульсации</span>
+                        <span class="value" id="cmdBannerStrengthVal">100%</span>
+                    </div>
+                    <div>
+                        <input type="range" id="cmdBannerStrength" min="50" max="200" step="5" value="100" oninput="applyCmdBannerStrength()">
+                    </div>
+                </div>
+                <div class="trigger-desc">Показывает озвученную команду крупным баннером сверху с пульсацией по всему экрану.</div>
             </div>
 
             <div class="settings-group">
