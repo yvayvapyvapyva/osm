@@ -977,7 +977,8 @@ const ZNAK_GROUPS = [
     { id: 'special', title: 'Знаки особых предписаний', short: 'Особые' },
     { id: 'information', title: 'Информационные знаки', short: 'Информ.' },
     { id: 'service', title: 'Знаки сервиса', short: 'Сервис' },
-    { id: 'additional', title: 'Знаки дополнительной информации (таблички)', short: 'Табл.' }
+    { id: 'additional', title: 'Знаки дополнительной информации (таблички)', short: 'Табл.' },
+    { id: 'traffic', title: 'Светофоры', short: 'Светофоры' }
 ];
 
 // Долгое нажатие по маркеру: длительность и допуск смещения (стилус/палец дрожит)
@@ -1036,7 +1037,7 @@ function buildPicGrid() {
 function loadZnakCatalog() {
     if (znakCatalogPromise) return znakCatalogPromise;
     znakCatalogPromise = Promise.all([
-        fetch('znaki/catalog.json?v=3', { cache: 'no-cache' }).then(response => {
+        fetch('znaki/catalog.json?v=4', { cache: 'no-cache' }).then(response => {
             if (!response.ok) throw new Error('catalog HTTP ' + response.status);
             return response.json();
         }),

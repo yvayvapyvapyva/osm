@@ -3886,5 +3886,41 @@
     "file": "webp/5.32_40.webp",
     "w": 64,
     "h": 96
+  },
+  {
+    "code": "СВ-1",
+    "group": "traffic",
+    "groupTitle": "Светофоры",
+    "title": "Светофор трёхсекционный",
+    "file": "webp/svetofor-3.webp",
+    "w": 206,
+    "h": 555
+  },
+  {
+    "code": "СВ-2",
+    "group": "traffic",
+    "groupTitle": "Светофоры",
+    "title": "Светофор с левой дополнительной секцией",
+    "file": "webp/svetofor-4-left.webp",
+    "w": 412,
+    "h": 555
+  },
+  {
+    "code": "СВ-3",
+    "group": "traffic",
+    "groupTitle": "Светофоры",
+    "title": "Светофор с правой дополнительной секцией",
+    "file": "webp/svetofor-4-right.webp",
+    "w": 412,
+    "h": 555
+  },
+  {
+    "code": "СВ-4",
+    "group": "traffic",
+    "groupTitle": "Светофоры",
+    "title": "Светофор с двумя дополнительными секциями",
+    "file": "webp/svetofor-5.webp",
+    "w": 618,
+    "h": 555
   }
 ]
