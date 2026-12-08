@@ -2223,7 +2223,7 @@ function ensureSignLayers() {
 async function ensureSignCatalog() {
     if (APP._signCatalogLoaded) return APP._signCatalog;
     if (!APP._signCatalogPromise) {
-        APP._signCatalogPromise = fetch('signs/catalog.json', { cache: 'force-cache' })
+        APP._signCatalogPromise = fetch('signs/catalog.json?v=2', { cache: 'no-cache' })
             .then(response => (response.ok ? response.json() : []))
             .then(catalog => {
                 APP._signCatalog = new Map(

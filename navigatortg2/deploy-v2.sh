@@ -81,7 +81,7 @@ cat > "$STAGE/_headers" <<'HEADERS'
 /signs/catalog.json
   Cache-Control: public, max-age=600
 
-/signs/*
+/signs/webp/*
   Cache-Control: public, max-age=31536000, immutable
 HEADERS
 

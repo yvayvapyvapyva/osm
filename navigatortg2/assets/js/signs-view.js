@@ -298,7 +298,7 @@
     function ensureCatalog() {
         if (state.catalogLoaded) return Promise.resolve(state.catalog);
         if (!state.catalogPromise) {
-            state.catalogPromise = fetch('signs/catalog.json', { cache: 'force-cache' })
+            state.catalogPromise = fetch('signs/catalog.json?v=2', { cache: 'no-cache' })
                 .then(response => (response.ok ? response.json() : []))
                 .then(catalog => {
                     state.catalog = new Map(

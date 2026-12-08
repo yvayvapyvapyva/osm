@@ -3396,7 +3396,7 @@ function signCatalogItemByCode(code) {
 
 function loadSignCatalog() {
     if (signCatalogPromise) return signCatalogPromise;
-    signCatalogPromise = fetch('signs/catalog.json', { cache: 'force-cache' })
+    signCatalogPromise = fetch('signs/catalog.json?v=2', { cache: 'no-cache' })
         .then(response => response.ok ? response.json() : [])
         .then(list => {
             signCatalog = Array.isArray(list) ? list : [];
