@@ -11,8 +11,7 @@
     <script>!function(){if(window.sendLaunchReport)return;const t=location.pathname.endsWith("/viewer.html")||"1"===new URLSearchParams(location.search).get("viewer");function n(){return t?"PAD Viewer":"PAD"}function e(t){try{const n=(t=t.concat(["— via Cloudflare ☁️"])).filter(t=>null!==t).join("\n");if(!n)return;fetch("https://pad-report.ivan43103.workers.dev/",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:n})}).catch(()=>{})}catch(t){}}function a(){const t=window.Telegram&&window.Telegram.WebApp,n=t&&t.initDataUnsafe&&t.initDataUnsafe.user;if(!n)return"default";let e=[n.first_name,n.last_name].filter(Boolean).join(" ")||"аноним";n.photo_url&&(e='<a href="'+n.photo_url+'">'+e+"</a>");const a="ID "+n.id,i=n.username?e+", @"+n.username+", "+a:e+", "+a,o=[];return n.is_premium&&o.push("Premium"),n.is_bot&&o.push("Бот"),n.added_to_attachment_menu&&o.push("Меню вложений"),i+(o.length?" | "+o.join(" · "):"")}function i(t,n,e){return/^[a-z0-9]{8}$/.test(e||"")?(n?"Загружена сцена "+n+": ":"Загружена сцена: ")+'<a href="https://t.me/E_ia_bot/viewer?startapp='+encodeURIComponent("s"+e)+'">'+t+"</a>":null}function o(){try{const t=window.Telegram&&window.Telegram.WebApp,o=["🚀 "+n()+": "+a()],s=new URLSearchParams(location.search),r=t&&t.initDataUnsafe&&t.initDataUnsafe.start_param||s.get("startapp")||(/^[a-z0-9]{8}$/.test(s.get("scene")||"")?"s"+s.get("scene"):null);if(r){const t=function(t){const n=/^s([a-z0-9]{8})$/.exec(String(t));return n?{sceneId:n[1]}:null}(r);t&&t.sceneId&&o.push(i("ID "+t.sceneId,"из ссылки",t.sceneId))}const c=[];if(t&&t.initDataUnsafe&&t.initDataUnsafe.chat_type&&c.push(t.initDataUnsafe.chat_type),t&&t.initDataUnsafe){const n=t.initDataUnsafe.chat_instance;n&&c.push(String(n))}t?c.push(t.platform,"WebApp "+t.version):c.push("unknown","WebApp 6.0"),o.push("chat: "+c.join(" · ")),o.push((new Date).toLocaleString("ru-RU")),e(o)}catch(t){}}var s=!1;function r(){s||(s=!0,o())}window.sendLaunchReport=o,window.sendSceneReport=function(t,o){try{const s=window.Telegram&&window.Telegram.WebApp,r=["🚀 "+n()+": "+a()];r.push(i(t,"из меню",o));const c=[];if(s&&s.initDataUnsafe&&s.initDataUnsafe.chat_type&&c.push(s.initDataUnsafe.chat_type),s&&s.initDataUnsafe){const t=s.initDataUnsafe.chat_instance;t&&c.push(String(t))}s&&c.push(s.platform,"WebApp "+s.version),r.push("chat: "+c.join(" · ")),r.push((new Date).toLocaleString("ru-RU")),e(r)}catch(t){}},!0!==window.disableLaunchReport&&(window._tgInitDone?r():"function"==typeof window.onTgReady?(window.onTgReady(r),setTimeout(r,6e3)):r())}();
 </script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-    <style>
-        * { margin:0; padding:0; box-sizing:border-box; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+    <style>* { margin:0; padding:0; box-sizing:border-box; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
         html, body { height:100%; width:100%; overflow:hidden; background:#000; }
         html.scene-viewer body > :not(#map):not(#loading):not(#savePddGroup):not(#viewerHelpBtn):not(#viewerHelpModal):not(.scene-io-modal):not(script):not(style) { display:none !important; }
         html.scene-viewer #savePddGroup #pddBtn { display:none !important; }
@@ -686,7 +685,7 @@
             animation:loadSpin .7s linear infinite;
         }
         @keyframes loadSpin { to { transform:rotate(360deg); } }
-    </style>
+</style>
 </head>
 <body>
 <div id="loading"><div class="spinner"></div></div>

@@ -17,7 +17,16 @@ const scripts = [
 // Вьювер — отдельная страница для учеников: справочник ПДД (pdd.js,
 // ~228 КБ) ему не нужен. Остальные модули общие — они рисуют сцену,
 // проигрывают запись и показывают районы.
-const viewerScripts = scripts.filter(file => file !== 'pdd.js');
+const viewerScripts = ['viewer.js'].concat(scripts.filter(file => file !== 'pdd.js'));
+
+// Файлы вьювера лежат в pad/viewer/, общие модули — в pad/.
+function resolvedPath(file) {
+    const candidates = [path.join(root, file), path.join(root, 'viewer', file)];
+    for (const candidate of candidates) {
+        if (fs.existsSync(candidate)) return candidate;
+    }
+    throw new Error('Не найден файл: ' + file);
+}
 
 function minifyJavaScript(source, file) {
     const result = spawnSync(
@@ -43,18 +52,27 @@ for (const directory of ['pic', 'znaki']) {
 }
 
 for (const page of ['pad.html', 'viewer.html']) {
-    // Вьювер — отдельная страница со своей разметкой и инициализацией,
-    // без редакторских панелей и справочника ПДД.
-    const sourcePage = page === 'viewer.html' ? 'viewer.html' : 'pad.html';
+    // Вьювер — отдельная страница в pad/viewer/ со своей разметкой и
+    // инициализацией, без редакторских панелей и справочника ПДД.
+    const sourcePage = page === 'viewer.html' ? 'viewer/viewer.html' : 'pad.html';
     let html = fs.readFileSync(path.join(root, sourcePage), 'utf8');
     const pageScripts = page === 'viewer.html' ? viewerScripts : scripts;
 
+    // Общий CSS (pad.css) встраиваем в обе страницы.
+    const cssHref = page === 'viewer.html' ? '../pad.css' : 'pad.css';
+    const cssPattern = new RegExp(
+        `<link\\b[^>]*href=["']${cssHref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\?[^"']*)?["'][^>]*>`,
+        'i'
+    );
+    const css = fs.readFileSync(path.join(root, 'pad.css'), 'utf8');
+    html = html.replace(cssPattern, () => `<style>${css}</style>`);
+
     for (const file of pageScripts) {
-        const source = fs.readFileSync(path.join(root, file), 'utf8');
+        const source = fs.readFileSync(resolvedPath(file), 'utf8');
         const minified = minifyJavaScript(source, file);
         const escaped = file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const pattern = new RegExp(
-            `<script\\b([^>]*src=["']${escaped}(?:\\?[^"']*)?["'][^>]*)><\\/script\\s*>`,
+            `<script\\b([^>]*src=["'][^"']*${escaped}(?:\\?[^"']*)?["'][^>]*)><\\/script\\s*>`,
             'i'
         );
         html = html.replace(pattern, () => `<script>${minified}</script>`);

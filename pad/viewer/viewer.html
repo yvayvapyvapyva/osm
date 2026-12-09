@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Просмотр районов</title>
+    <script>document.documentElement.classList.add('scene-viewer');</script>
+    <script>
+        // Загружаем Telegram WebApp SDK асинхронно с таймаутом,
+        // чтобы при блокировке/недоступности telegram.org страница
+        // не зависала на десятки секунд (синхронный <script> блокирует рендер).
+        window._tgInitDone = false;
+        window._tgReadyCbs = [];
+        window.onTgReady = function (cb) {
+            if (window._tgInitDone) { try { cb(); } catch (e) {} }
+            else window._tgReadyCbs.push(cb);
+        };
+        function _initTelegram() {
+            if (window._tgInitDone) return;
+            if (!(window.Telegram && window.Telegram.WebApp)) return;
+            window._tgInitDone = true;
+            var wa = window.Telegram.WebApp;
+            wa.ready();
+            wa.expand();
+            if (typeof wa.disableVerticalSwipes === 'function') wa.disableVerticalSwipes();
+            if (typeof wa.requestFullscreen === 'function') {
+                try { wa.requestFullscreen(); } catch (e) {}
+            }
+            var applyTgInsets = function () {
+                var top = 0;
+                var cs = wa.contentSafeAreaInset, sa = wa.safeAreaInset;
+                if (cs && typeof cs.top === 'number') top = Math.max(top, cs.top);
+                if (sa && typeof sa.top === 'number') top = Math.max(top, sa.top);
+                document.documentElement.style.setProperty('--tg-top', Math.max(0, top) + 'px');
+            };
+            applyTgInsets();
+            ['viewportChanged', 'contentSafeAreaChanged', 'safeAreaChanged'].forEach(function (ev) {
+                if (typeof wa.onEvent === 'function') wa.onEvent(ev, applyTgInsets);
+            });
+            var cbs = window._tgReadyCbs;
+            window._tgReadyCbs = [];
+            for (var i = 0; i < cbs.length; i++) {
+                try { cbs[i](); } catch (e) {}
+            }
+        }
+        (function () {
+            var s = document.createElement('script');
+            s.src = 'https://telegram.org/js/telegram-web-app.js';
+            s.async = true;
+            s.onerror = function () { console.warn('Telegram WebApp SDK не загружен'); };
+            var timer = setTimeout(function () { s.src = ''; }, 5000);
+            s.onload = function () { clearTimeout(timer); _initTelegram(); };
+            document.head.appendChild(s);
+        })();
+        // Если SDK уже был в кэше браузера — инициализируем сразу
+        _initTelegram();
+    </script>
+    <script src="../report.js?v=6"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+    <link rel="stylesheet" href="../pad.css">
+</head>
+<body>
+<div id="loading"><div class="spinner"></div></div>
+<div id="map"></div><button id="viewerHelpBtn" type="button" aria-label="Что означают машинки" title="Справка">?</button>
+<div id="viewerHelpModal" role="dialog" aria-modal="true" aria-labelledby="viewerHelpTitle" onclick="if(event.target===this) closeViewerHelp()">
+    <div id="viewerHelpCard">
+        <div id="viewerHelpTitle">Машинки и манёвры</div>
+        <div id="viewerHelpText">Цвет машинки показывает, какие манёвры она выполняет.</div>
+        <div class="viewer-help-row">
+            <div class="viewer-help-car"><img src="pic/1.png" alt="Белая машинка"></div>
+            <div class="viewer-help-body"><b>Белая машинка</b>Развороты на перекрёстке.</div>
+        </div>
+        <div class="viewer-help-row">
+            <div class="viewer-help-car"><img src="pic/3.png" alt="Синяя машинка"></div>
+            <div class="viewer-help-body"><b>Синяя машинка</b>Развороты вне перекрёстка.</div>
+        </div>
+        <div class="viewer-help-row">
+            <div class="viewer-help-car"><img src="pic/2.png" alt="Жёлтая машинка"></div>
+            <div class="viewer-help-body"><b>Жёлтая машинка</b>Автодромные упражнения: параллельная парковка, гараж, разворот в ограниченном пространстве, горка.</div>
+        </div>
+        <div id="viewerBaseTitle">Подложка</div>
+        <div id="viewerBaseButtons">
+            <button type="button" data-base-layer="sat">Спутник</button>
+            <button type="button" data-base-layer="map">Схема</button>
+            <button type="button" data-base-layer="hybrid">Гибрид</button>
+        </div>
+        <button id="viewerHelpClose" type="button">Понятно</button>
+    </div>
+
+
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="../mapEngine.js?v=5"></script>
+<script src="../pad-core.js"></script>
+<script src="../padtext.js"></script>
+<script src="../recplay.js"></script>
+<script src="../trafficlights.js"></script>
+<script src="../saveState.js?v=20"></script>
+
+<script src="viewer.js"></script>
+</body>
+</html>
