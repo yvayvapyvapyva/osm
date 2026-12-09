@@ -35,11 +35,6 @@
     // Кэш списка сцен. Загружается при запуске приложения и обновляется
     // после сохранения, переименования или удаления сцен.
     let scenesCache = [];
-    // Скрытые в вьювере районы: список id хранится в отдельной записи
-    // __districts (чтобы не менять схему таблицы scene).
-    const DISTRICTS_RECORD = '__districts';
-    let hiddenSceneIds = new Set();
-    let hiddenIdsLoaded = false;
     // Флаги состояния загрузки списка: идёт ли сейчас загрузка и была ли она завершена
     // (успешно или с ошибкой). Нужны, чтобы шторка показывала индикатор загрузки
     // и автоматически обновлялась, когда список наконец загрузится.
@@ -591,55 +586,12 @@
     // Загрузка списка сцен в кэш. Возвращает отсортированный список.
     // Управляет состоянием загрузки и, если шторка открыта, автоматически
     // перерисовывает её по завершении (даже если это первая загрузка при старте).
-    async function loadHiddenIds() {
-        if (hiddenIdsLoaded) return hiddenSceneIds;
-        try {
-            const json = await api('GET', { query: { name: DISTRICTS_RECORD } });
-            const data = json && json.data ? JSON.parse(json.data) : null;
-            const ids = data && Array.isArray(data.hidden) ? data.hidden : [];
-            hiddenSceneIds = new Set(ids.map(String));
-        } catch (e) {
-            hiddenSceneIds = new Set();
-        }
-        hiddenIdsLoaded = true;
-        return hiddenSceneIds;
-    }
-
-    async function saveHiddenIds(password) {
-        await api('POST', {
-            body: {
-                name: DISTRICTS_RECORD,
-                data: { app: 'pad-districts', version: 1, hidden: [...hiddenSceneIds] }
-            },
-            headers: { 'X-Scene-Admin-Password': password }
-        });
-    }
-
-    async function toggleSceneHidden(scene) {
-        await loadHiddenIds();
-        const id = String(scene.id);
-        const willHide = !hiddenSceneIds.has(id);
-        const password = await requestAdminPassword();
-        if (password === null) return;
-        if (willHide) hiddenSceneIds.add(id);
-        else hiddenSceneIds.delete(id);
-        try {
-            await saveHiddenIds(password);
-        } catch (e) {
-            if (willHide) hiddenSceneIds.delete(id);
-            else hiddenSceneIds.add(id);
-            throw e;
-        }
-        showToast(willHide ? 'Район скрыт в вьювере' : 'Район снова виден в вьювере');
-        reloadScenes();
-    }
-
     async function loadScenes() {
         if (scenesLoading) return scenesCache;
         scenesLoading = true;
         setLoadingUI();
         try {
-            const [json] = await Promise.all([api('GET', {}), loadHiddenIds()]);
+            const json = await api('GET', {});
             scenesCache = (json.scenes || [])
                 .filter(s => !String(s.name || '').startsWith('__'))
                 .slice()
@@ -672,8 +624,6 @@
         const parts = [];
         if (scene.sizeBytes) parts.push(formatSize(scene.sizeBytes));
         if (scene.savedAt) parts.push(new Date(scene.savedAt).toLocaleString());
-        // В редакторе видно, что район скрыт из вьювера.
-        if (!viewOnly && hiddenSceneIds.has(String(scene.id))) parts.push('скрыт в вьювере');
         meta.textContent = parts.join(' · ');
         left.appendChild(meta);
         main.appendChild(left);
@@ -704,7 +654,6 @@
 
     // Одно меню действий вместо трёх кнопок в строке сцены.
     function openSceneActions(scene, statusEl) {
-        const hidden = hiddenSceneIds.has(String(scene.id));
         const wrap = document.createElement('div');
         wrap.className = 'scene-io-modal scene-io-modal-save scene-io-center';
         const box = document.createElement('div');
@@ -737,7 +686,6 @@
         };
         addAction('Переименовать', '', () => renameScene(scene, statusEl));
         addAction('Поделиться', '', () => openSharePopup(scene.name, scene.id));
-        addAction(hidden ? 'Показать в районах' : 'Скрыть из районов', '', () => toggleSceneHidden(scene));
         addAction('Удалить', 'scene-io-danger', () => deleteScene(scene, statusEl));
 
         wrap.appendChild(box);
@@ -912,13 +860,8 @@
             return;
         }
         status.classList.remove('busy');
-        // Во вьювере скрытые районы не показываем; в редакторе они видны
-        // с пометкой «скрыт в вьювере», чтобы их можно было вернуть.
-        const items = viewOnly
-            ? scenesCache.filter(s => !hiddenSceneIds.has(String(s.id)))
-            : scenesCache;
-        status.textContent = items.length ? '' : 'Нет ни одной сцены';
-        items.forEach(s => listBody.appendChild(makeRow(s, status)));
+        status.textContent = scenesCache.length ? '' : 'Нет ни одной сцены';
+        scenesCache.forEach(s => listBody.appendChild(makeRow(s, status)));
     }
 
     // Обновить кэш сцен и, если шторка открыта, перерисовать список.
