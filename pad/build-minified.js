@@ -46,7 +46,12 @@ for (const page of ['pad.html', 'viewer.html']) {
     if (page === 'viewer.html') {
         html = html.replace('<title>PAD</title>', '<title>PAD — просмотр сцен</title>');
         // Выкидываем тег ПДД целиком: справочник во вьювере не нужен.
-        html = html.replace(/<script\b[^>]*src=["'][^"']*pdd\.js(?:\?[^"']*)?["'][^>]*><\/script\s*>/i, '');
+        // Заглушка PDD_DATA страхует от ReferenceError, если обработчик ПДД
+        // когда-нибудь вызовется (кнопка во вьювере скрыта).
+        html = html.replace(
+            /<script\b[^>]*src=["'][^"']*pdd\.js(?:\?[^"']*)?["'][^>]*><\/script\s*>/i,
+            '<script>window.PDD_DATA = [];</script>'
+        );
     }
     const pageScripts = page === 'viewer.html' ? viewerScripts : scripts;
 
