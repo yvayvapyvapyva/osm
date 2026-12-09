@@ -13,6 +13,10 @@ const scripts = [
     'trafficlights.js',
     'saveState.js',
 ];
+// Вьювер — отдельная страница для учеников: справочник ПДД (pdd.js,
+// ~228 КБ) ему не нужен. Остальные модули общие — они рисуют сцену,
+// проигрывают запись и показывают районы.
+const viewerScripts = scripts.filter(file => file !== 'pdd.js');
 
 function minifyJavaScript(source, file) {
     const result = spawnSync(
@@ -41,9 +45,12 @@ for (const page of ['pad.html', 'viewer.html']) {
     let html = fs.readFileSync(path.join(root, 'pad.html'), 'utf8');
     if (page === 'viewer.html') {
         html = html.replace('<title>PAD</title>', '<title>PAD — просмотр сцен</title>');
+        // Выкидываем тег ПДД целиком: справочник во вьювере не нужен.
+        html = html.replace(/<script\b[^>]*src=["'][^"']*pdd\.js(?:\?[^"']*)?["'][^>]*><\/script\s*>/i, '');
     }
+    const pageScripts = page === 'viewer.html' ? viewerScripts : scripts;
 
-    for (const file of scripts) {
+    for (const file of pageScripts) {
         const source = fs.readFileSync(path.join(root, file), 'utf8');
         const minified = minifyJavaScript(source, file);
         const escaped = file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
