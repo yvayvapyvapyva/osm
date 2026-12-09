@@ -2661,6 +2661,16 @@ if (typeof maplibregl === 'undefined') {
     $('loading').classList.add('hidden');
 } else {
 (async () => {
+    // Ждём разбора DOM: ниже обработчики ищут элементы, которые идут в
+    // разметке после этого скрипта. Карта при этом GPS не ждёт.
+    await new Promise((resolve) => {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', resolve, { once: true });
+        } else {
+            resolve();
+        }
+    });
+
     // Карту создаём сразу: последняя известная позиция из прошлого запуска
     // или дефолтный центр. GPS не блокирует первый кадр.
     const initCenter = readLastPos() || [43.9968, 56.3269];
