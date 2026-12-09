@@ -169,7 +169,9 @@ function loadZnakCatalog() {
                 renderSignPlates(marker);
             });
             buildZnakTabs();
-            if (document.getElementById('znakModal').classList.contains('visible')) {
+            // Во вьювере окна каталога нет — не трогаем его.
+            const signModal = document.getElementById('znakModal');
+            if (signModal && signModal.classList.contains('visible')) {
                 buildZnakGrid();
                 restoreZnakScroll();
             }
