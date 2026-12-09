@@ -705,41 +705,47 @@ function restoreScene(snap) {
     snap.markers.forEach(d => {
         let m;
         if (d.kind === 'tl') {
-            const ang = (d.heading + mapRot - 90) * Math.PI / 180;
-            window.placeTlMarker(d.lat, d.lon, ang, d.file);
-            m = placedMarkers[placedMarkers.length - 1];
-        } else {
-            if (d.kind === 'znak' && !d.code) return;
-            m = buildPicMarker(d.kind === 'znak', d.file, d.lat, d.lon, d.heading, d.code || null);
-            map.addChild(m);
-            placedMarkers.push(m);
-            if (m._isZnak && Array.isArray(d.plates) && d.plates.length) {
-                m._plateCodes = d.plates.slice();
-                m._plates = d.plates.map(znakItem).filter(Boolean);
-                renderSignPlates(m);
-            }
-            if (d.leg && m._isZnak) {
-                const leg = document.createElement('div');
-                leg.className = 'sign-leg';
-                m._rotWrap.appendChild(leg);
-                m._leg = leg;
-            }
+            // Старые светофоры-элементы больше не поддерживаются: показываем
+            // их как знак из каталога (СВ-1…СВ-3), без переключения света.
+            const legacyCodes = { standart: 'СВ-1', 'arrow-left': 'СВ-2', 'arrow-right': 'СВ-3' };
+            const code = legacyCodes[d.file] || 'СВ-1';
+            const item = znakItem(code);
+            d = Object.assign({}, d, {
+                kind: 'znak',
+                code: code,
+                file: item ? item.file : 'webp/svetofor-3.webp',
+                plates: []
+            });
         }
-            if (d.rec) {
-                m._samples = (d.rec.format === 2) ? unpackRecSamples(d.rec.samples) : d.rec.samples;
-                m._startTrim = d.rec.st;
-                m._endTrim = d.rec.et;
-                m._phaseOffset = d.rec.po;
-                m._signals = d.rec.sig;
-                m._loopMs = (d.rec.loop && d.rec.loop > 0) ? d.rec.loop : undefined;
-                if (Array.isArray(d.rec.tt)) {
-                    m._timedTexts = d.rec.tt;
-                    if (window.buildTimedTextDom) {
-                        d.rec.tt.forEach(t => window.buildTimedTextDom(m, t));
-                    }
+        if (d.kind === 'znak' && !d.code) return;
+        m = buildPicMarker(d.kind === 'znak', d.file, d.lat, d.lon, d.heading, d.code || null);
+        map.addChild(m);
+        placedMarkers.push(m);
+        if (m._isZnak && Array.isArray(d.plates) && d.plates.length) {
+            m._plateCodes = d.plates.slice();
+            m._plates = d.plates.map(znakItem).filter(Boolean);
+            renderSignPlates(m);
+        }
+        if (d.leg && m._isZnak) {
+            const leg = document.createElement('div');
+            leg.className = 'sign-leg';
+            m._rotWrap.appendChild(leg);
+            m._leg = leg;
+        }
+        if (d.rec) {
+            m._samples = (d.rec.format === 2) ? unpackRecSamples(d.rec.samples) : d.rec.samples;
+            m._startTrim = d.rec.st;
+            m._endTrim = d.rec.et;
+            m._phaseOffset = d.rec.po;
+            m._signals = d.rec.sig;
+            m._loopMs = (d.rec.loop && d.rec.loop > 0) ? d.rec.loop : undefined;
+            if (Array.isArray(d.rec.tt)) {
+                m._timedTexts = d.rec.tt;
+                if (window.buildTimedTextDom) {
+                    d.rec.tt.forEach(t => window.buildTimedTextDom(m, t));
                 }
             }
-            if (d.leg && m._isTl && window.toggleTlLeg) window.toggleTlLeg(m);
+        }
     });
     if (activeCar && placedMarkers.indexOf(activeCar) === -1) activeCar = null;
     if (activeCar && activeCar._rotWrap) activeCar._rotWrap.classList.add('car-active');
@@ -1255,20 +1261,6 @@ function placePic(lat, lon, moveAngle) {
     if (!selectedPic) return;
     const file = selectedPic.file;
     const type = selectedPic.type;
-    if (type === 'tl') {
-        if (window.placeTlMarker) {
-            window.placeTlMarker(lat, lon, moveAngle, file);
-            const m = placedMarkers[placedMarkers.length - 1];
-            if (m && m._isTl) {
-                setActiveCar(m);
-                setMarkerDragEnabled(m, true);
-                updateSignalBtns();
-            }
-        }
-        selectedPic = null;
-        document.querySelectorAll('.pic-item').forEach(c => c.classList.remove('active'));
-        return;
-    }
     const isZnak = type === 'znak';
     // Изначальное направление: строго вверх экрана, компенсирует текущий поворот карты
     const headingDeg = (moveAngle != null)

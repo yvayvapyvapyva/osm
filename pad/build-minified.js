@@ -11,7 +11,6 @@ const scripts = [
     'pdd.js',
     'padtext.js',
     'recplay.js',
-    'trafficlights.js',
     'saveState.js',
 ];
 // Вьювер — отдельная страница для учеников: справочник ПДД (pdd.js,

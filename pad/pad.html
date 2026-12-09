@@ -1042,23 +1042,6 @@
         await requestExitSignsLayer();
     });
 
-    const tlToggleBtn = document.getElementById('addTlBtn');
-    if (tlToggleBtn) tlToggleBtn.addEventListener('click', () => {
-        if (drawMode) stopDraw();
-        if (eraserMode) stopEraser();
-        if (textMode) stopTextMode();
-        const panel = document.getElementById('tlPanel');
-        panel.classList.toggle('visible');
-        tlToggleBtn.classList.toggle('open', panel.classList.contains('visible'));
-        if (panel.classList.contains('visible')) {
-            if (window.buildTlGrid) window.buildTlGrid();
-            document.getElementById('picPanel').classList.remove('visible');
-            document.getElementById('addPicBtn').classList.remove('open');
-            document.getElementById('znakModal').classList.remove('visible');
-            document.getElementById('addZnakBtn').classList.remove('open');
-        }
-    });
-
     const znakSearch = document.getElementById('znakSearch');
     if (znakSearch) {
     }
@@ -1074,7 +1057,6 @@
 </script>
 <script src="padtext.js"></script>
 <script src="recplay.js"></script>
-<script src="trafficlights.js"></script>
 <script src="saveState.js?v=20"></script>
 <script>
 // Deep-link сцены: startapp содержит s + постоянный ID сцены.
