@@ -6,6 +6,7 @@ const root = __dirname;
 const output = path.join(root, 'deploy-2files');
 const scripts = [
     'report.js',
+    'pad-core.js',
     'mapEngine.js',
     'pdd.js',
     'padtext.js',
@@ -42,17 +43,10 @@ for (const directory of ['pic', 'znaki']) {
 }
 
 for (const page of ['pad.html', 'viewer.html']) {
-    let html = fs.readFileSync(path.join(root, 'pad.html'), 'utf8');
-    if (page === 'viewer.html') {
-        html = html.replace('<title>PAD</title>', '<title>PAD — просмотр сцен</title>');
-        // Выкидываем тег ПДД целиком: справочник во вьювере не нужен.
-        // Заглушка PDD_DATA страхует от ReferenceError, если обработчик ПДД
-        // когда-нибудь вызовется (кнопка во вьювере скрыта).
-        html = html.replace(
-            /<script\b[^>]*src=["'][^"']*pdd\.js(?:\?[^"']*)?["'][^>]*><\/script\s*>/i,
-            '<script>window.PDD_DATA = [];</script>'
-        );
-    }
+    // Вьювер — отдельная страница со своей разметкой и инициализацией,
+    // без редакторских панелей и справочника ПДД.
+    const sourcePage = page === 'viewer.html' ? 'viewer.html' : 'pad.html';
+    let html = fs.readFileSync(path.join(root, sourcePage), 'utf8');
     const pageScripts = page === 'viewer.html' ? viewerScripts : scripts;
 
     for (const file of pageScripts) {
