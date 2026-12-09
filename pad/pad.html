@@ -1002,6 +1002,25 @@ function getPos() {
     return new Promise(resolve => navigator.geolocation.getCurrentPosition(p => resolve([p.coords.longitude, p.coords.latitude]), () => resolve(null), { enableHighAccuracy: true, timeout: 15000 }));
 }
 
+/* Последняя известная позиция для быстрого старта карты. Храним [lon, lat]:
+   в таком порядке центр передаётся в YMap. */
+const PAD_LAST_POS_KEY = 'pad_last_pos_v1';
+
+function readPadLastPos() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(PAD_LAST_POS_KEY) || 'null');
+        if (Array.isArray(saved) && saved.length === 2 &&
+            Number.isFinite(saved[0]) && Number.isFinite(saved[1])) {
+            return [saved[0], saved[1]];
+        }
+    } catch (e) {}
+    return null;
+}
+
+function savePadLastPos(pos) {
+    try { localStorage.setItem(PAD_LAST_POS_KEY, JSON.stringify([pos[0], pos[1]])); } catch (e) {}
+}
+
 function updateMarker() {
     if (userMarker && lastPos) {
         userMarker.update({ coordinates: [lastPos[1], lastPos[0]] });
@@ -2647,9 +2666,9 @@ function updateAllPicMarkers(event) {
 (async () => {
     const { YMap, YMapDefaultFeaturesLayer, YMapMarker, YMapListener } = await ymaps3.ready;
 
-    // При запуске без ссылки на сцену сразу центрируемся на текущем местоположении
-    // (при запуске по ссылке центр задаёт сама загружаемая сцена).
-    let center = hasStartParam() ? null : await getPos();
+    // При запуске без ссылки на сцену центр берём из последней известной
+    // позиции (или дефолтный): GPS не блокирует создание карты.
+    let center = hasStartParam() ? null : readPadLastPos();
     map = new YMap(document.getElementById('map'), {
         location: { center: center || [43.9968, 56.3269], zoom: 19 },
         zoomRounding: 'smooth',
@@ -2673,6 +2692,24 @@ function updateAllPicMarkers(event) {
 
     if (center) lastPos = [center[1], center[0]];
     updateMarker();
+
+    // Первый фикс не блокирует карту: когда придёт, переносим камеру туда,
+    // если пользователь ещё не трогал карту сам.
+    if (!hasStartParam()) {
+        const mapEl = document.getElementById('map');
+        let mapMovedByUser = false;
+        ['pointerdown', 'wheel', 'touchstart'].forEach(type => {
+            mapEl.addEventListener(type, () => { mapMovedByUser = true; }, { passive: true });
+        });
+        getPos().then(pos => {
+            if (!pos) return;
+            savePadLastPos(pos);
+            lastPos = [pos[1], pos[0]];
+            updateMarker();
+            if (mapMovedByUser) return;
+            map.update({ location: { center: [pos[0], pos[1]], duration: 600 } });
+        }).catch(() => {});
+    }
 
     map.addChild(new YMapListener({
         onPointerDown: (_, event) => {

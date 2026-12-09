@@ -231,6 +231,26 @@ function loadMapPrefs() {
 
 const MAP_PREFS = loadMapPrefs();
 
+/* Последняя известная позиция для быстрого старта карты: GPS не должен
+   задерживать первый кадр. Храним [lon, lat] — в таком порядке MapLibre
+   принимает center. */
+const LAST_POS_KEY = 'osm_last_pos_v1';
+
+function readLastPos() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAST_POS_KEY) || 'null');
+    if (Array.isArray(saved) && saved.length === 2 &&
+        Number.isFinite(saved[0]) && Number.isFinite(saved[1])) {
+      return [saved[0], saved[1]];
+    }
+  } catch (e) {}
+  return null;
+}
+
+function saveLastPos(lon, lat) {
+  try { localStorage.setItem(LAST_POS_KEY, JSON.stringify([lon, lat])); } catch (e) {}
+}
+
 /* Выбор темы живёт только в памяти: после перезагрузки приложение снова
    следует схеме устройства. */
 let sessionTheme = null;
@@ -322,7 +342,7 @@ const APP = {
     _driveSpeed: 90,
     _simCurPos: null,
     markerRotation: 0, _arrowRaf: null, _arrowPos: null,
-    _followPausedUntil: 0, _followPaddingBottom: 0,
+    _followPausedUntil: 0, _followPaddingBottom: 0, _userMovedMap: false, _lastPosSaved: 0,
     _audioCache: new Map(),
     _commentEnabled: true,
     _lastShockTime: 0,
@@ -1039,6 +1059,12 @@ function onGeoPosition(pos) {
         }
     } else {
         APP._lastGoodFixAt = now;
+    }
+
+    // Последняя точная позиция — для быстрого старта карты в следующий раз.
+    if (now - APP._lastPosSaved > 30000) {
+        APP._lastPosSaved = now;
+        saveLastPos(lon, lat);
     }
 
     const dt = APP.lastFixTime ? Math.min((now - APP.lastFixTime) / 1000, 10) : 0;
@@ -2635,15 +2661,9 @@ if (typeof maplibregl === 'undefined') {
     $('loading').classList.add('hidden');
 } else {
 (async () => {
-    let initCenter = [43.9968, 56.3269];
-    if (navigator.geolocation) {
-        try {
-            const pos = await new Promise((resolve, reject) => {
-                navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 });
-            });
-            initCenter = [pos.coords.longitude, pos.coords.latitude];
-        } catch (e) {}
-    }
+    // Карту создаём сразу: последняя известная позиция из прошлого запуска
+    // или дефолтный центр. GPS не блокирует первый кадр.
+    const initCenter = readLastPos() || [43.9968, 56.3269];
 
     registerYandexProtocol();
     APP.map = new maplibregl.Map({
@@ -2658,6 +2678,26 @@ if (typeof maplibregl === 'undefined') {
         pitchWithRotate: true,
         touchPitch: true
     });
+
+    // Первый фикс не ждём: как только он придёт, переносим камеру туда.
+    // Если пользователь уже трогал карту сам — не мешаем.
+    const markMapMovedByUser = () => { APP._userMovedMap = true; };
+    APP.map.on('dragstart', markMapMovedByUser);
+    ['zoomstart', 'rotatestart', 'pitchstart'].forEach((type) => {
+        APP.map.on(type, (event) => {
+            if (event && event.originalEvent) markMapMovedByUser();
+        });
+    });
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition((pos) => {
+            const lon = pos.coords.longitude;
+            const lat = pos.coords.latitude;
+            if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+            saveLastPos(lon, lat);
+            if (APP._userMovedMap) return;
+            APP.map.easeTo({ center: [lon, lat], duration: 600 });
+        }, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 });
+    }
 
 
     // Копирайт держим свёрнутым (кнопка ⓘ), пока пользователь сам его не откроет.
