@@ -5,8 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>PAD</title>
     <script>
-        if (location.pathname.endsWith('/viewer.html') || new URLSearchParams(location.search).get('viewer') === '1') {
-            document.documentElement.classList.add('scene-viewer');
+        // Старые ссылки на режим вьювера ведут на отдельную страницу viewer.html.
+        const __viewerParams = new URLSearchParams(location.search);
+        if (__viewerParams.get('viewer') === '1') {
+            __viewerParams.delete('viewer');
+            const __qs = __viewerParams.toString();
+            location.replace('viewer.html' + (__qs ? '?' + __qs : '') + location.hash);
         }
     </script>
     <script>
