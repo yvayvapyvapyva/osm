@@ -528,6 +528,12 @@ window.addEventListener('resize', () => {
     banner.addEventListener('click', () => {
         if (!cmdBannerEnabled || banner.classList.contains('hidden')) return;
         pulseCmdBanner();
+        // Помимо вспышки повторяем озвучку команды (режим не отключает звук).
+        const cmdEl = $('cmdBannerCmd');
+        const text = cmdEl ? cmdEl.textContent.trim() : '';
+        if (text && text !== 'Маршрут завершён') {
+            playCommand(text).catch(() => {});
+        }
     });
 })();
 
