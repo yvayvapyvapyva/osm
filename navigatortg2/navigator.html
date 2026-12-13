@@ -2454,7 +2454,7 @@ function navCheckTriggers() {
             updatePointsListActive();
         } else {
             showToast('Маршрут завершён!', 'success');
-            showCmdBanner({ cmd: 'Маршрут завершён' });
+            // Баннер оставляем с последней командой: её нужно успеть прочитать.
             updateHud();
         }
     }
