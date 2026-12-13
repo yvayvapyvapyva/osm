@@ -175,6 +175,39 @@ button, input, select, textarea {
 .hud-actions {
     box-shadow: var(--shadow-float), var(--inset-highlight);
 }
+/* Прогресс маршрута: тонкая полоса под панелью и счётчик пройденных точек. */
+.hud-progress {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 4px;
+}
+.hud-progress.hidden {
+    display: none;
+}
+.hud-progress-track {
+    flex: 1;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--line-surface);
+    overflow: hidden;
+}
+.hud-progress-fill {
+    height: 100%;
+    width: 0;
+    border-radius: inherit;
+    background: var(--green);
+    transition: width .3s ease;
+}
+.hud-progress-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    min-width: 42px;
+    text-align: right;
+}
+
 
 #wakeLockVideo {
     position: fixed;
