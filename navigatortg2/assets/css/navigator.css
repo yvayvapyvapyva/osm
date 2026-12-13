@@ -447,6 +447,8 @@ button, input, select, textarea {
     content: '';
     position: absolute;
     inset: 0;
+    /* Рамка вспышки должна повторять скругление плашки. */
+    border-radius: inherit;
     box-shadow: inset 0 0 0 var(--ring-width, 5px) #FFFFFF;
     opacity: 0;
     pointer-events: none;
