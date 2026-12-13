@@ -465,6 +465,16 @@ button, input, select, textarea {
     overflow-wrap: break-word;
 }
 
+.cmd-banner.is-compact {
+    padding: 4px 14px 5px;
+    border-bottom-width: 2px;
+}
+
+.cmd-banner.is-compact .cmd-banner-cmd {
+    font-size: clamp(15px, 5.5vw, 26px);
+    line-height: 1.15;
+}
+
 .cmd-banner.is-pulsing {
     animation: cmdBannerPulse 3s ease-out 1;
 }
