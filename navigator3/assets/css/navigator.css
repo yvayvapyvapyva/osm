@@ -473,7 +473,7 @@ button, input, select, textarea {
 }
 
 .cmd-banner.is-compact .cmd-banner-cmd {
-    font-size: clamp(15px, 5.5vw, 26px);
+    font-size: 32px;
     line-height: 1.15;
 }
 
