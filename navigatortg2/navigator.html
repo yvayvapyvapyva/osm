@@ -497,23 +497,56 @@ function fitCmdBanner() {
 // Крупная плашка нужна только в первые секунды после команды: потом она
 // уменьшается, чтобы не закрывать карту, но остаётся видимой до следующей.
 const CMD_BANNER_COMPACT_MS = 5000;
+const CMD_BANNER_ANIM_MS = 340;
 let cmdBannerCompactTimer = 0;
+let cmdBannerAnimFrame = 0;
+
+// Пока плашка плавно меняет высоту, каждый кадр пересчитываем сдвиг
+// спидометра и кнопки привязки — иначе они прыгнут раньше плашки.
+function animateCmdBannerHeight() {
+    window.cancelAnimationFrame(cmdBannerAnimFrame);
+    const start = performance.now();
+    const step = (now) => {
+        syncCmdBannerHeight();
+        if (now - start < CMD_BANNER_ANIM_MS) {
+            cmdBannerAnimFrame = window.requestAnimationFrame(step);
+        } else {
+            // После перехода подгоняем шрифт по высоте для длинных команд.
+            const banner = $('cmdBanner');
+            if (banner && !banner.classList.contains('is-compact')) fitCmdBanner();
+            syncCmdBannerHeight();
+        }
+    };
+    cmdBannerAnimFrame = window.requestAnimationFrame(step);
+}
 
 function compactCmdBanner() {
     const banner = $('cmdBanner');
     const cmdEl = $('cmdBannerCmd');
     if (!banner || banner.classList.contains('hidden')) return;
-    // Размер задаёт CSS-класс, поэтому инлайновую подгонку убираем.
-    if (cmdEl) cmdEl.style.fontSize = '';
+    if (cmdEl) {
+        // Фиксируем текущий размер, чтобы переход шёл из него, а не прыгал.
+        cmdEl.style.fontSize = getComputedStyle(cmdEl).fontSize;
+        void cmdEl.offsetWidth;
+    }
     banner.classList.add('is-compact');
-    syncCmdBannerHeight();
+    // Размер задаёт CSS-класс, инлайновая подгонка больше не нужна.
+    if (cmdEl) cmdEl.style.fontSize = '';
+    animateCmdBannerHeight();
 }
 
 function expandCmdBanner() {
     const banner = $('cmdBanner');
     if (!banner) return;
+    const cmdEl = $('cmdBannerCmd');
+    if (banner.classList.contains('is-compact') && cmdEl) {
+        cmdEl.style.fontSize = getComputedStyle(cmdEl).fontSize;
+        void cmdEl.offsetWidth;
+    }
     banner.classList.remove('is-compact');
+    if (cmdEl) cmdEl.style.fontSize = '';
     fitCmdBanner();
+    animateCmdBannerHeight();
     window.clearTimeout(cmdBannerCompactTimer);
     cmdBannerCompactTimer = window.setTimeout(compactCmdBanner, CMD_BANNER_COMPACT_MS);
 }
@@ -538,6 +571,7 @@ function hideCmdBanner() {
     const banner = $('cmdBanner');
     const cmdEl = $('cmdBannerCmd');
     window.clearTimeout(cmdBannerCompactTimer);
+    window.cancelAnimationFrame(cmdBannerAnimFrame);
     if (cmdEl) cmdEl.style.fontSize = '';
     if (banner) {
         banner.classList.add('hidden');

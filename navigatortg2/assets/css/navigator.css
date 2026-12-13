@@ -429,6 +429,7 @@ button, input, select, textarea {
     width: 100%;
     box-sizing: border-box;
     padding: 10px 16px 12px;
+    transition: padding .32s cubic-bezier(.4, 0, .2, 1), border-bottom-width .32s cubic-bezier(.4, 0, .2, 1);
     border-radius: 0;
     background: var(--cmdBannerColor, #FFB300);
     color: var(--cmdBannerText, #14100A);
@@ -466,6 +467,7 @@ button, input, select, textarea {
     letter-spacing: -0.01em;
     word-break: normal;
     overflow-wrap: break-word;
+    transition: font-size .32s cubic-bezier(.4, 0, .2, 1), line-height .32s cubic-bezier(.4, 0, .2, 1);
 }
 
 .cmd-banner.is-compact {
@@ -476,6 +478,13 @@ button, input, select, textarea {
 .cmd-banner.is-compact .cmd-banner-cmd {
     font-size: clamp(15px, 5.5vw, 26px);
     line-height: 1.15;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cmd-banner,
+    .cmd-banner-cmd {
+        transition: none;
+    }
 }
 
 .cmd-banner.is-pulsing {
