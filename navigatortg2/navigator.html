@@ -139,13 +139,13 @@
     <div class="tel-item"><span class="tel-label">КМ/Ч</span><span class="tel-value" id="telSpeed">0</span></div>
 </div>
 <div id="topCenterControls">
-    <div id="cmdBanner" class="cmd-banner hidden" role="status" aria-live="polite">
-        <div id="cmdBannerCmd" class="cmd-banner-cmd"></div>
-    </div>
     <div id="routeNameDisplay"></div>
 </div>
 
 <div id="hud">
+    <div id="cmdBanner" class="cmd-banner hidden" role="status" aria-live="polite">
+        <div id="cmdBannerCmd" class="cmd-banner-cmd"></div>
+    </div>
     <div class="hud-card">
         <div class="hud-header hud-prev-header" id="hudPrevHeader" style="display:none">
             <button class="hud-cmd hud-prev" id="hudPrevCmd"><div class="hud-cmd-row"><span id="hudPrevCmdNum">1</span><span id="hudPrevCmdText"><span id="hudPrevCmdTextInner"></span></span></div></button>
@@ -441,17 +441,6 @@ function applyCmdBannerConfig() {
     }
 }
 
-// Спидометр справа и кнопка привязки не должны попадать под выросшую плашку:
-// сдвигаем их ровно на столько, насколько баннер опускается ниже их позиций.
-function syncCmdBannerHeight() {
-    const banner = $('cmdBanner');
-    let height = 0;
-    if (banner && !banner.classList.contains('hidden')) height = banner.offsetHeight;
-    const style = document.documentElement.style;
-    style.setProperty('--cmdBannerShift', Math.max(0, height - 25) + 'px');    // спидометр: top 165, ниже кнопки привязки
-    style.setProperty('--cmdBannerShiftNav', Math.max(0, height - 20) + 'px'); // привязка: top 100
-}
-
 function pulseCmdBanner() {
     [$('cmdBanner'), $('visualPulse')].forEach((el) => {
         if (!el) return;
@@ -499,25 +488,15 @@ function fitCmdBanner() {
 const CMD_BANNER_COMPACT_MS = 5000;
 const CMD_BANNER_ANIM_MS = 340;
 let cmdBannerCompactTimer = 0;
-let cmdBannerAnimFrame = 0;
+let cmdBannerLayoutTimer = 0;
 
-// Пока плашка плавно меняет высоту, каждый кадр пересчитываем сдвиг
-// спидометра и кнопки привязки — иначе они прыгнут раньше плашки.
-function animateCmdBannerHeight() {
-    window.cancelAnimationFrame(cmdBannerAnimFrame);
-    const start = performance.now();
-    const step = (now) => {
-        syncCmdBannerHeight();
-        if (now - start < CMD_BANNER_ANIM_MS) {
-            cmdBannerAnimFrame = window.requestAnimationFrame(step);
-        } else {
-            // После перехода подгоняем шрифт по высоте для длинных команд.
-            const banner = $('cmdBanner');
-            if (banner && !banner.classList.contains('is-compact')) fitCmdBanner();
-            syncCmdBannerHeight();
-        }
-    };
-    cmdBannerAnimFrame = window.requestAnimationFrame(step);
+// Баннер живёт в нижнем стеке HUD, поэтому после смены его высоты нужно
+// обновить нижний отступ карты — иначе стрелка останется выше, чем нужно.
+function syncBannerLayout(delay) {
+    window.clearTimeout(cmdBannerLayoutTimer);
+    cmdBannerLayoutTimer = window.setTimeout(() => {
+        if (typeof syncFollowPadding === 'function') syncFollowPadding();
+    }, delay);
 }
 
 function compactCmdBanner() {
@@ -532,7 +511,7 @@ function compactCmdBanner() {
     banner.classList.add('is-compact');
     // Размер задаёт CSS-класс, инлайновая подгонка больше не нужна.
     if (cmdEl) cmdEl.style.fontSize = '';
-    animateCmdBannerHeight();
+    syncBannerLayout(CMD_BANNER_ANIM_MS + 20);
 }
 
 function expandCmdBanner() {
@@ -546,7 +525,7 @@ function expandCmdBanner() {
     banner.classList.remove('is-compact');
     if (cmdEl) cmdEl.style.fontSize = '';
     fitCmdBanner();
-    animateCmdBannerHeight();
+    syncBannerLayout(CMD_BANNER_ANIM_MS + 20);
     window.clearTimeout(cmdBannerCompactTimer);
     cmdBannerCompactTimer = window.setTimeout(compactCmdBanner, CMD_BANNER_COMPACT_MS);
 }
@@ -564,25 +543,26 @@ function showCmdBanner(point) {
     banner.classList.remove('hidden');
     expandCmdBanner();
     pulseCmdBanner();
-    syncCmdBannerHeight();
+    // Плашка только что появилась — карте сразу нужен новый нижний отступ.
+    if (typeof syncFollowPadding === 'function') syncFollowPadding();
 }
 
 function hideCmdBanner() {
     const banner = $('cmdBanner');
     const cmdEl = $('cmdBannerCmd');
     window.clearTimeout(cmdBannerCompactTimer);
-    window.cancelAnimationFrame(cmdBannerAnimFrame);
+    window.clearTimeout(cmdBannerLayoutTimer);
     if (cmdEl) cmdEl.style.fontSize = '';
     if (banner) {
         banner.classList.add('hidden');
         banner.classList.remove('is-compact');
     }
-    syncCmdBannerHeight();
+    if (typeof syncFollowPadding === 'function') syncFollowPadding();
 }
 
 window.addEventListener('resize', () => {
     fitCmdBanner();
-    syncCmdBannerHeight();
+    if (typeof syncFollowPadding === 'function') syncFollowPadding();
 });
 
 // Тап по плашке повторяет вспышки — как при срабатывании точки.
@@ -593,7 +573,6 @@ window.addEventListener('resize', () => {
         if (!cmdBannerEnabled || banner.classList.contains('hidden')) return;
         // Тап возвращает крупный размер ещё на несколько секунд.
         expandCmdBanner();
-        syncCmdBannerHeight();
         pulseCmdBanner();
         // Помимо вспышки повторяем озвучку команды (режим не отключает звук).
         const cmdEl = $('cmdBannerCmd');
@@ -2725,7 +2704,6 @@ document.addEventListener('DOMContentLoaded', () => {
     syncCmdBannerToggle();
     syncCmdBannerStrengthRow();
     applyCmdBannerStrength(false);
-    syncCmdBannerHeight();
     setTimeout(startWakeLock, 500);
 });
 
