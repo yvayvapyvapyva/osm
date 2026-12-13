@@ -139,10 +139,6 @@
     <div class="tel-item"><span class="tel-label">КМ/Ч</span><span class="tel-value" id="telSpeed">0</span></div>
 </div>
 <div id="topCenterControls">
-    <div class="hud-progress hidden" id="hudProgress" aria-label="Прогресс маршрута">
-        <div class="hud-progress-track"><div class="hud-progress-fill" id="hudProgressFill"></div></div>
-        <span class="hud-progress-label" id="hudProgressLabel">0 / 0</span>
-    </div>
     <div id="cmdBanner" class="cmd-banner hidden" role="status" aria-live="polite">
         <div id="cmdBannerCmd" class="cmd-banner-cmd"></div>
     </div>
@@ -449,16 +445,11 @@ function applyCmdBannerConfig() {
 // сдвигаем их ровно на столько, насколько баннер опускается ниже их позиций.
 function syncCmdBannerHeight() {
     const banner = $('cmdBanner');
-    const progress = $('hudProgress');
-    const progressVisible = !!(progress && !progress.classList.contains('hidden'));
-    // Высота плашки прогресса и отступ flex-колонки между ней и баннером.
-    const progressBlock = progressVisible ? progress.offsetHeight + 10 : 0;
-    let bannerHeight = 0;
-    if (banner && !banner.classList.contains('hidden')) bannerHeight = banner.offsetHeight;
-    const block = bannerHeight ? progressBlock + bannerHeight : 0;
+    let height = 0;
+    if (banner && !banner.classList.contains('hidden')) height = banner.offsetHeight;
     const style = document.documentElement.style;
-    style.setProperty('--cmdBannerShift', Math.max(0, block - 25) + 'px');    // спидометр: top 165, ниже кнопки привязки
-    style.setProperty('--cmdBannerShiftNav', Math.max(0, block - 20) + 'px'); // привязка: top 100
+    style.setProperty('--cmdBannerShift', Math.max(0, height - 25) + 'px');    // спидометр: top 165, ниже кнопки привязки
+    style.setProperty('--cmdBannerShiftNav', Math.max(0, height - 20) + 'px'); // привязка: top 100
 }
 
 function pulseCmdBanner() {
@@ -1966,7 +1957,6 @@ function clearRoute() {
     if (typeof clearSigns === 'function') clearSigns();
     hideCmdBanner();
     APP.navPoints = [];
-    updateRouteProgress();
     APP.navCurrentIndex = 0;
     APP._routeTotalDistance = 0;
     $('hud').classList.remove('active');
@@ -2078,27 +2068,7 @@ function renderRoutePoints() {
 }
 
 
-// Прогресс маршрута: сколько точек уже сработало из общего числа.
-function updateRouteProgress() {
-    const wrap = $('hudProgress');
-    if (!wrap) return;
-    const total = APP.navPoints.length;
-    if (!total) {
-        wrap.classList.add('hidden');
-        syncCmdBannerHeight();
-        return;
-    }
-    const passed = Math.min(Math.max(APP.navCurrentIndex, 0), total);
-    wrap.classList.remove('hidden');
-    const fill = $('hudProgressFill');
-    if (fill) fill.style.width = Math.round((passed / total) * 100) + '%';
-    const label = $('hudProgressLabel');
-    if (label) label.textContent = passed + ' / ' + total;
-    syncCmdBannerHeight();
-}
-
 function updateHud() {
-    updateRouteProgress();
     let idx = APP.navCurrentIndex;
     if (idx >= APP.navPoints.length) idx = APP.navPoints.length - 1;
     const t = APP.navPoints[idx];
